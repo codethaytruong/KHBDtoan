@@ -272,7 +272,7 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Giáo viên soạn</label>
-            <input id="metaTeacher" type="text" placeholder="VD: Thầy Vũ Linh Trường"
+            <input id="metaTeacher" type="text" placeholder="VD: Vũ Linh Trường"
               class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500" />
           </div>
           <div>
@@ -3876,12 +3876,30 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
       '\\Gamma': 'Γ', '\\Delta': 'Δ', '\\Theta': 'Θ', '\\Lambda': 'Λ', '\\Xi': 'Ξ',
       '\\Pi': 'Π', '\\Sigma': 'Σ', '\\Phi': 'Φ', '\\Psi': 'Ψ', '\\Omega': 'Ω',
       '\\ldots': '…', '\\cdots': '⋯', '\\vdots': '⋮', '\\ddots': '⋱',
+      '\\circ': '°', '\\prime': '′', '\\vert': '|', '\\Vert': '‖', '\\|': '‖',
+      '\\mid': '|', '\\nmid': '∤', '\\mapsto': '↦', '\\longmapsto': '⟼',
+      '\\longrightarrow': '⟶', '\\longleftarrow': '⟵',
+      '\\Longrightarrow': '⟹', '\\Longleftarrow': '⟸', '\\Longleftrightarrow': '⟺',
+      '\\neg': '¬', '\\land': '∧', '\\lor': '∨', '\\cong': '≅',
+      '\\partial': '∂', '\\nabla': '∇', '\\ell': 'ℓ', '\\nparallel': '∦',
+      '\\langle': '⟨', '\\rangle': '⟩', '\\lfloor': '⌊', '\\rfloor': '⌋',
+      '\\lceil': '⌈', '\\rceil': '⌉', '\\backslash': '\\',
+      '\\uparrow': '↑', '\\downarrow': '↓', '\\updownarrow': '↕',
+      '\\nearrow': '↗', '\\searrow': '↘', '\\subsetneq': '⊊', '\\supsetneq': '⊋',
+      '\\oplus': '⊕', '\\otimes': '⊗', '\\star': '⋆', '\\ast': '∗', '\\bullet': '•',
       '\\{': '{', '\\}': '}', '\\%': '%', '\\$': '$', '\\&': '&', '\\_': '_',
-      '\\,': ' ', '\\;': ' ', '\\:': ' ', '\\!': '', '\\quad': '  ', '\\qquad': '    ',
+      '\\ ': ' ', '\\,': ' ', '\\;': ' ', '\\:': ' ', '\\!': '', '\\quad': '  ', '\\qquad': '    ',
     };
 
     const BLACKBOARD_MAP = { R: 'ℝ', N: 'ℕ', Z: 'ℤ', Q: 'ℚ', C: 'ℂ' };
-    const MATH_FUNCS = new Set(['sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'arcsin', 'arccos', 'arctan', 'log', 'ln', 'exp', 'lim', 'min', 'max', 'sup', 'inf', 'det', 'gcd', 'lcm', 'mod']);
+    const MATH_FUNCS = new Set(['sin', 'cos', 'tan', 'cot', 'tg', 'cotg', 'sec', 'csc', 'arcsin', 'arccos', 'arctan', 'sinh', 'cosh', 'tanh', 'log', 'lg', 'ln', 'exp', 'lim', 'min', 'max', 'sup', 'inf', 'det', 'gcd', 'lcm', 'mod', 'deg', 'dim', 'arg', 'ker', 'hom', 'Pr']);
+    const OMML_IGNORED_CMDS = new Set([
+      'displaystyle', 'textstyle', 'scriptstyle', 'scriptscriptstyle',
+      'limits', 'nolimits',
+      'big', 'Big', 'bigg', 'Bigg',
+      'bigl', 'bigr', 'Bigl', 'Bigr', 'biggl', 'biggr', 'Biggl', 'Biggr',
+      'bigm', 'Bigm', 'biggm', 'Biggm', 'allowbreak', 'nonumber', 'notag'
+    ]);
 
     function ommlRun(text, italic = false) {
       if (!text) return '';
@@ -3961,10 +3979,54 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
         const name = cmd.slice(1);
         i = j;
 
-        if (name === 'frac' || name === 'dfrac' || name === 'tfrac') {
+        if (OMML_IGNORED_CMDS.has(name)) {
+          return '';
+        }
+        if (name === 'begin') {
+          const env = readRawBraced().trim();
+          const endTag = `\\end{${env}}`;
+          const endIdx = s.indexOf(endTag, i);
+          const envBody = endIdx >= 0 ? s.slice(i, endIdx) : s.slice(i);
+          i = endIdx >= 0 ? endIdx + endTag.length : n;
+          const rows = envBody
+            .replace(/\\cr\b/g, '\\\\')
+            .split(/\\\\(?:\s*\[[^\]]*\])?/)
+            .map((r) => r.trim())
+            .filter((r) => r.length > 0);
+          if (!rows.length) return '';
+          let maxCols = 1;
+          const parsedRows = rows.map((row) => {
+            const cols = row.split('&').map((c) => latexToOmmlInner(c.trim()));
+            if (cols.length > maxCols) maxCols = cols.length;
+            return cols;
+          });
+          const jc = (env === 'cases' || env === 'aligned' || env === 'align' || env === 'align*' || env === 'split') ? 'left' : 'center';
+          const mRows = parsedRows.map((cols) => {
+            while (cols.length < maxCols) cols.push('');
+            return `<m:mr>${cols.map((c) => `<m:e>${c}</m:e>`).join('')}</m:mr>`;
+          }).join('');
+          const matXml = `<m:m><m:mPr><m:mcs><m:mc><m:mcPr><m:count m:val="${maxCols}"/><m:mcJc m:val="${jc}"/></m:mcPr></m:mc></m:mcs></m:mPr>${mRows}</m:m>`;
+          if (env === 'cases') return `<m:d><m:dPr><m:begChr m:val="{"/><m:endChr m:val=""/></m:dPr><m:e>${matXml}</m:e></m:d>`;
+          if (env === 'pmatrix') return `<m:d><m:dPr><m:begChr m:val="("/><m:endChr m:val=")"/></m:dPr><m:e>${matXml}</m:e></m:d>`;
+          if (env === 'bmatrix') return `<m:d><m:dPr><m:begChr m:val="["/><m:endChr m:val="]"/></m:dPr><m:e>${matXml}</m:e></m:d>`;
+          if (env === 'Bmatrix') return `<m:d><m:dPr><m:begChr m:val="{"/><m:endChr m:val="}"/></m:dPr><m:e>${matXml}</m:e></m:d>`;
+          if (env === 'vmatrix') return `<m:d><m:dPr><m:begChr m:val="|"/><m:endChr m:val="|"/></m:dPr><m:e>${matXml}</m:e></m:d>`;
+          if (env === 'Vmatrix') return `<m:d><m:dPr><m:begChr m:val="‖"/><m:endChr m:val="‖"/></m:dPr><m:e>${matXml}</m:e></m:d>`;
+          return matXml;
+        }
+        if (name === 'end') {
+          readRawBraced();
+          return '';
+        }
+        if (name === 'frac' || name === 'dfrac' || name === 'tfrac' || name === 'cfrac') {
           const num = readGroup();
           const den = readGroup();
           return `<m:f><m:num>${num}</m:num><m:den>${den}</m:den></m:f>`;
+        }
+        if (name === 'binom' || name === 'dbinom' || name === 'tbinom') {
+          const top = readGroup();
+          const bot = readGroup();
+          return `<m:d><m:dPr><m:begChr m:val="("/><m:endChr m:val=")"/></m:dPr><m:e><m:f><m:fPr><m:type m:val="noBar"/></m:fPr><m:num>${top}</m:num><m:den>${bot}</m:den></m:f></m:e></m:d>`;
         }
         if (name === 'sqrt') {
           const degRaw = readOptionalBracket();
@@ -3978,9 +4040,17 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
           const rawC = readRawBraced().trim();
           return ommlRun(rawC.split('').map((c) => BLACKBOARD_MAP[c] || c).join(''), false);
         }
-        if (name === 'text' || name === 'mathrm' || name === 'textbf' || name === 'operatorname') {
+        if (name === 'text' || name === 'mathrm' || name === 'textbf' || name === 'textrm' || name === 'textsf' || name === 'operatorname') {
           const rawT = readRawBraced();
           return ommlRun(rawT, false);
+        }
+        if (name === 'textit' || name === 'mathit' || name === 'mathcal') {
+          const rawT = readRawBraced();
+          return ommlRun(rawT, true);
+        }
+        if (name === 'mathbf' || name === 'boldsymbol') {
+          const rawT = readRawBraced();
+          return `<m:r><m:rPr><m:sty m:val="b"/></m:rPr><m:t xml:space="preserve">${escapeXml(rawT)}</m:t></m:r>`;
         }
         if (name === 'vec' || name === 'overrightarrow') {
           const body = readGroup();
@@ -3990,40 +4060,71 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
           const body = readGroup();
           return `<m:bar><m:barPr><m:pos m:val="top"/></m:barPr><m:e>${body}</m:e></m:bar>`;
         }
+        if (name === 'underline') {
+          const body = readGroup();
+          return `<m:bar><m:barPr><m:pos m:val="bot"/></m:barPr><m:e>${body}</m:e></m:bar>`;
+        }
+        if (name === 'boxed') {
+          const body = readGroup();
+          return `<m:borderBox><m:e>${body}</m:e></m:borderBox>`;
+        }
         if (name === 'widehat' || name === 'hat') {
           const body = readGroup();
           return `<m:acc><m:accPr><m:chr m:val="&#x0302;"/></m:accPr><m:e>${body}</m:e></m:acc>`;
         }
+        if (name === 'widetilde' || name === 'tilde') {
+          const body = readGroup();
+          return `<m:acc><m:accPr><m:chr m:val="&#x0303;"/></m:accPr><m:e>${body}</m:e></m:acc>`;
+        }
+        if (name === 'dot') {
+          const body = readGroup();
+          return `<m:acc><m:accPr><m:chr m:val="&#x0307;"/></m:accPr><m:e>${body}</m:e></m:acc>`;
+        }
         if (name === 'left') {
-          skipSpaces();
-          let begChr = '';
-          if (i < n) {
-            if (s[i] === '\\' && i + 1 < n) { begChr = s[i + 1]; i += 2; }
-            else { begChr = s[i++]; }
-          }
-          if (begChr === '.') begChr = '';
+          const readDelim = () => {
+            skipSpaces();
+            if (i >= n) return '';
+            if (s[i] === '\\') {
+              if (i + 1 < n && !/[a-zA-Z]/.test(s[i + 1])) {
+                const esc = s.slice(i, i + 2);
+                i += 2;
+                if (esc === '\\.') return '';
+                return LATEX_SYMBOLS[esc] !== undefined ? LATEX_SYMBOLS[esc] : esc.slice(1);
+              }
+              let j = i + 1;
+              while (j < n && /[a-zA-Z]/.test(s[j])) j++;
+              const dcmd = s.slice(i, j);
+              i = j;
+              return LATEX_SYMBOLS[dcmd] !== undefined ? LATEX_SYMBOLS[dcmd] : '';
+            }
+            const ch = s[i++];
+            return ch === '.' ? '' : ch;
+          };
+          const begChr = readDelim();
           const inner = parseExpr('__RIGHT__');
           let endChr = '';
-          if (i < n && s.slice(i, i + 6) === '\\right') {
+          if (i < n && s.slice(i, i + 6) === '\\right' && (i + 6 >= n || !/[a-zA-Z]/.test(s[i + 6]))) {
             i += 6;
-            skipSpaces();
-            if (i < n) {
-              if (s[i] === '\\' && i + 1 < n) { endChr = s[i + 1]; i += 2; }
-              else { endChr = s[i++]; }
-            }
+            endChr = readDelim();
           }
-          if (endChr === '.') endChr = '';
           return `<m:d><m:dPr><m:begChr m:val="${escapeXml(begChr)}"/><m:endChr m:val="${escapeXml(endChr)}"/></m:dPr><m:e>${inner}</m:e></m:d>`;
         }
-        if (name === 'int' || name === 'sum' || name === 'prod') {
-          const sym = name === 'int' ? '∫' : name === 'sum' ? '∑' : '∏';
+        if (name === 'int' || name === 'iint' || name === 'iiint' || name === 'oint' || name === 'sum' || name === 'prod') {
+          const symMap = { int: '∫', iint: '∬', iiint: '∭', oint: '∮', sum: '∑', prod: '∏' };
+          const sym = symMap[name];
+          const limLoc = (name === 'sum' || name === 'prod') ? 'undOvr' : 'subSup';
           let sub = '', sup = '';
-          for (let k = 0; k < 2; k++) {
+          for (let k = 0; k < 3; k++) {
             skipSpaces();
+            if (i < n && s.slice(i, i + 7) === '\\limits' && (i + 7 >= n || !/[a-zA-Z]/.test(s[i + 7]))) { i += 7; continue; }
+            if (i < n && s.slice(i, i + 9) === '\\nolimits' && (i + 9 >= n || !/[a-zA-Z]/.test(s[i + 9]))) { i += 9; continue; }
             if (i < n && s[i] === '_') { i++; sub = readGroup(); }
             else if (i < n && s[i] === '^') { i++; sup = readGroup(); }
+            else break;
           }
-          return `<m:nary><m:naryPr><m:chr m:val="${sym}"/></m:naryPr><m:sub>${sub}</m:sub><m:sup>${sup}</m:sup><m:e/></m:nary>`;
+          const subHide = sub ? '' : '<m:subHide m:val="1"/>';
+          const supHide = sup ? '' : '<m:supHide m:val="1"/>';
+          return `<m:nary><m:naryPr><m:chr m:val="${sym}"/><m:limLoc m:val="${limLoc}"/>${subHide}${supHide}</m:naryPr><m:sub>${sub}</m:sub><m:sup>${sup}</m:sup><m:e>${ommlRun('\u200B', false)}</m:e></m:nary>`;
         }
         if (name === 'lim') {
           skipSpaces();
@@ -4152,7 +4253,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
         }
         const token = m[0];
         const isDisplay = (token.startsWith('$$') && token.endsWith('$$')) || (token.startsWith('\\[') && token.endsWith('\\]'));
-        const latex = token.slice(2, -2).length && isDisplay ? token.slice(2, -2) : (token.startsWith('\\(') ? token.slice(2, -2) : token.slice(1, -1));
+        const latex = (isDisplay || token.startsWith('\\(')) ? token.slice(2, -2) : token.slice(1, -1);
         if (activeOmmlMap) {
           try {
             const inner = latexToOmmlInner(latex);
@@ -4978,7 +5079,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
     function loadSampleData() {
       $('metaSchool').value = 'Trường THPT Phan Chu Trinh – Cư Jút';
       $('metaDept').value = 'Tổ Toán';
-      $('metaTeacher').value = 'Thầy Vũ Linh Trường';
+      $('metaTeacher').value = 'Vũ Linh Trường';
       $('metaGrade').value = 'Toán 12';
       $('metaYear').value = '2026 - 2027';
 
@@ -5231,7 +5332,11 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
       return score;
     }
 
+    let _cachedDiscoveredModels = { key: '', ts: 0, list: [] };
     async function discoverAvailableModels(apiKey) {
+      if (_cachedDiscoveredModels.key === apiKey && _cachedDiscoveredModels.list.length > 0 && (Date.now() - _cachedDiscoveredModels.ts) < 300000) {
+        return _cachedDiscoveredModels.list;
+      }
       const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url);
       const data = await res.json().catch(() => ({}));
@@ -5309,14 +5414,14 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
       }
       userCancelledAi = false;
 
-      const tryCall = async (modelName, useThinkingOff = true, timeoutMs = 65000) => {
+      const tryCall = async (modelName, useThinkingOff = true, timeoutMs = 45000) => {
         activeAiModelLabel = modelName;
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const is25 = /gemini-2\.5/i.test(modelName);
         const isPro = /pro/i.test(modelName);
         const genConfig = {
           temperature: 0.3,
-          maxOutputTokens: 8192,
+          maxOutputTokens: expectJson ? 4600 : 4096,
           ...(expectJson ? { responseMimeType: 'application/json' } : {}),
         };
         // Tắt chế độ suy nghĩ sâu (thinking) trên Gemini 2.5 Flash để phản hồi nhanh gấp 5–10 lần (từ vài phút -> ~8–20s)
@@ -5368,7 +5473,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
       if (model && model !== 'auto' && !isModelExhausted(model)) {
         tried.add(model);
         try {
-          return await tryCall(model, true, 65000);
+          return await tryCall(model, true, 45000);
         } catch (err) {
           if (err.message === 'USER_CANCELLED') throw err;
           markModelExhausted(model, err.message);
@@ -5386,7 +5491,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
           updateAiLoadingUi(aiLoadingProgress, 'Đang quá tải — tự động hạ cấu hình nhẹ hơn để tiếp tục...', elapsed);
         }
         try {
-          const out = await tryCall(m, true, 65000);
+          const out = await tryCall(m, true, 45000);
           setSavedAiModel(m);
           updateDetectedModelBadge(m);
           if ($('geminiModelSelect')) $('geminiModelSelect').value = m;
@@ -6023,6 +6128,78 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
       return '';
     }
 
+    // Dán URL Web App Google Apps Script (.../exec) vào đây để bật đồng bộ ngầm qua Google Sheet
+    const SHARED_CACHE_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxU5EAK241ccggA4OeoJBAlqBQMY7FUve33oQJ8pnB54QhBTFGQ_ivfE8SLBs_MdE1D/exec';
+    const LOCAL_LESSON_CACHE_KEY = 'khbd_pro_lesson_store_v1';
+
+    function makeLessonCacheKey(grade, row, incNls, incAtm) {
+      const g = String(grade || '').replace(/\D+/g, '') || '0';
+      const ppct = normalizeViText(row.ppct || '').replace(/\s+/g, '_');
+      const title = normalizeViText(row.title || '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 60);
+      const flags = `n${incNls ? 1 : 0}a${incAtm ? 1 : 0}`;
+      return `g${g}_${ppct}_${title}_${flags}`;
+    }
+
+    function readLocalLessonCache() {
+      try { return JSON.parse(localStorage.getItem(LOCAL_LESSON_CACHE_KEY) || '{}') || {}; }
+      catch (_) { return {}; }
+    }
+
+    function writeLocalLessonCache(items) {
+      try {
+        const store = readLocalLessonCache();
+        items.forEach((it) => { if (it && it.key && it.data) store[it.key] = it.data; });
+        const keys = Object.keys(store);
+        if (keys.length > 60) {
+          keys.slice(0, keys.length - 60).forEach((k) => delete store[k]);
+        }
+        localStorage.setItem(LOCAL_LESSON_CACHE_KEY, JSON.stringify(store));
+      } catch (_) {}
+    }
+
+    async function silentLookupSharedLessons(keys) {
+      const result = {};
+      const localStore = readLocalLessonCache();
+      const missingKeys = [];
+      keys.forEach((k) => {
+        if (localStore[k] && localStore[k].content) result[k] = localStore[k];
+        else missingKeys.push(k);
+      });
+      if (missingKeys.length > 0 && SHARED_CACHE_ENDPOINT && SHARED_CACHE_ENDPOINT.startsWith('https://')) {
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 3500);
+          const url = `${SHARED_CACHE_ENDPOINT}?action=get_batch&keys=${encodeURIComponent(missingKeys.join('|'))}`;
+          const res = await fetch(url, { method: 'GET', signal: ctrl.signal });
+          clearTimeout(t);
+          if (res.ok) {
+            const json = await res.json().catch(() => ({}));
+            if (json && json.ok && json.items) {
+              Object.keys(json.items).forEach((k) => {
+                if (json.items[k] && json.items[k].content) result[k] = json.items[k];
+              });
+            }
+          }
+        } catch (_) {}
+      }
+      return result;
+    }
+
+    function silentSaveSharedLessons(items) {
+      if (!Array.isArray(items) || items.length === 0) return;
+      writeLocalLessonCache(items);
+      if (SHARED_CACHE_ENDPOINT && SHARED_CACHE_ENDPOINT.startsWith('https://')) {
+        try {
+          fetch(SHARED_CACHE_ENDPOINT, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'save', items }),
+          }).catch(() => {});
+        } catch (_) {}
+      }
+    }
+
     async function runAiGenerateFromPpct() {
       if (state.ppctRows.length === 0) {
         showToast('Hãy tick chọn ít nhất 1 bài học trong bảng PPCT cố định bên phải trước.', 'warn');
@@ -6047,27 +6224,56 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
 
       setAiLoading(true, 'Gemini AI đang soạn chi tiết từng tiết...', `Khởi tạo 0/${targetRows.length} tiết (${grade})`);
       try {
-        const builtPeriods = [];
+        const builtPeriods = new Array(targetRows.length);
         let sharedKnowledge = '';
         let sharedSkills = '';
         let sharedQualities = '';
         let sharedEquipment = '';
+        let doneCount = 0;
+        const canUseSilentStore = !sgkRef;
+        const rowKeys = targetRows.map((r) => makeLessonCacheKey(grade, r, incNls, incAtm));
+        const preloadedMap = canUseSilentStore ? await silentLookupSharedLessons(rowKeys) : {};
+        const newlyGeneratedToSave = [];
+        if ($('aiLoadingTitle')) $('aiLoadingTitle').textContent = `Đang biên soạn ${targetRows.length} tiết...`;
+        if ($('aiLoadingSub')) $('aiLoadingSub').textContent = `${topicTitle} — chuẩn Công văn 5512`;
 
-        for (let i = 0; i < targetRows.length; i++) {
+        const processOneRow = async (i) => {
           const row = targetRows[i];
           const isTn = row.track === 'TN';
-          const pctStart = Math.round((i / targetRows.length) * 92) + 4;
-          aiLoadingProgress = Math.max(aiLoadingProgress, pctStart);
-          if ($('aiLoadingTitle')) $('aiLoadingTitle').textContent = `AI đang soạn ${row.ppct} (${i + 1}/${targetRows.length})...`;
-          if ($('aiLoadingSub')) $('aiLoadingSub').textContent = `${row.title} — chuẩn 1,5–2 trang A4 chi tiết`;
-          updateAiLoadingUi(aiLoadingProgress, `Đang biên soạn sâu tiết ${i + 1}/${targetRows.length}...`, Math.floor((Date.now() - aiLoadingStartMs) / 1000));
+          const preloaded = preloadedMap[rowKeys[i]];
+          if (preloaded && preloaded.content) {
+            await new Promise((r) => setTimeout(r, 450 + i * 220));
+            if (!sharedKnowledge && preloaded.knowledge) sharedKnowledge = preloaded.knowledge;
+            if (!sharedSkills && preloaded.skills) sharedSkills = preloaded.skills;
+            if (!sharedQualities && preloaded.qualities) sharedQualities = preloaded.qualities;
+            if (!sharedEquipment && preloaded.equipment) sharedEquipment = preloaded.equipment;
+            builtPeriods[i] = {
+              week: row.week,
+              ppct: row.ppct,
+              title: row.title,
+              duration: '45 phút (1 tiết)',
+              knowledge: preloaded.knowledge || (row.focus ? `- ${row.focus}` : ''),
+              skills: preloaded.skills || '',
+              nls: incNls ? (preloaded.nls || row.nls || '') : '',
+              atm: incAtm ? (preloaded.atm || row.atm || '') : '',
+              qualities: preloaded.qualities || '',
+              equipment: preloaded.equipment || '',
+              content: String(preloaded.content || '').trim(),
+            };
+            doneCount++;
+            const pctNow = Math.min(96, Math.round((doneCount / targetRows.length) * 90) + 6);
+            aiLoadingProgress = Math.max(aiLoadingProgress, pctNow);
+            if ($('aiLoadingTitle')) $('aiLoadingTitle').textContent = `Đã xong ${doneCount}/${targetRows.length} tiết...`;
+            updateAiLoadingUi(aiLoadingProgress, `Đang hoàn thiện bài dạy (${doneCount}/${targetRows.length})...`, Math.floor((Date.now() - aiLoadingStartMs) / 1000));
+            return;
+          }
 
           const tnInstructions = isTn
             ? '\nĐẶC BIỆT: Đây là tiết Ôn thi Tốt nghiệp THPT! Hãy soạn thật đầy đủ: (1) Hệ thống lý thuyết trọng tâm, (2) 3 ví dụ minh họa có lời giải từng bước, (3) Hệ thống bài tập ôn luyện cơ bản theo cấu trúc mới gồm PHẦN I (4 câu trắc nghiệm 4 lựa chọn), PHẦN II (2 câu Đúng/Sai 4 ý a,b,c,d), PHẦN III (2 câu trả lời ngắn) — kèm ĐÁP ÁN & LỜI GIẢI CHI TIẾT trong mục c. Sản phẩm. Không dùng bài toán chứa tham số m.'
             : '';
 
           const prompt = `Bạn là giáo viên Toán THPT giàu kinh nghiệm (Trường THPT Phan Chu Trinh – Cư Jút).
-Hãy biên soạn **CHI TIẾT, DÀI VÀ ĐẦY ĐỦ ĐỂ ĐEM LÊN LỚP DẠY NGAY** (tương đương 1,5–2 trang A4 Word) cho DUY NHẤT 1 tiết học sau (Công văn 5512, Phụ lục IV):
+Hãy biên soạn **ĐẦY ĐỦ, SÚC TÍCH, DẠY ĐƯỢC NGAY** (khoảng 1–1,5 trang A4, không viết lê thê lặp ý) cho DUY NHẤT 1 tiết học sau (Công văn 5512, Phụ lục IV):
 - Môn: ${grade} | Tuần: ${row.week} | Tiết PPCT: ${row.ppct}
 - Tên bài: ${row.title}
 - Trọng tâm / YCCĐ PPCT: ${row.focus || '(bám sát SGK Toán ' + grade + ' – Kết nối tri thức)'}
@@ -6102,7 +6308,7 @@ ${customReq}Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
           if (!sharedQualities && p.qualities) sharedQualities = p.qualities;
           if (!sharedEquipment && p.equipment) sharedEquipment = p.equipment;
 
-          builtPeriods.push({
+          const builtItem = {
             week: row.week,
             ppct: row.ppct,
             title: row.title,
@@ -6114,8 +6320,42 @@ ${customReq}Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
             qualities: p.qualities || '',
             equipment: p.equipment || '',
             content: (p.content || '').trim(),
-          });
-        }
+          };
+          builtPeriods[i] = builtItem;
+          if (canUseSilentStore && builtItem.content) {
+            newlyGeneratedToSave.push({
+              key: rowKeys[i],
+              grade: String(grade || '').replace(/\D+/g, ''),
+              ppct: row.ppct,
+              title: row.title,
+              flags: `n${incNls ? 1 : 0}a${incAtm ? 1 : 0}`,
+              data: {
+                knowledge: builtItem.knowledge,
+                skills: builtItem.skills,
+                nls: builtItem.nls,
+                atm: builtItem.atm,
+                qualities: builtItem.qualities,
+                equipment: builtItem.equipment,
+                content: builtItem.content,
+              },
+            });
+          }
+          doneCount++;
+          const pctNow = Math.min(95, Math.round((doneCount / targetRows.length) * 90) + 5);
+          aiLoadingProgress = Math.max(aiLoadingProgress, pctNow);
+          if ($('aiLoadingTitle')) $('aiLoadingTitle').textContent = `Đã xong ${doneCount}/${targetRows.length} tiết...`;
+          updateAiLoadingUi(aiLoadingProgress, `Đang hoàn thiện các tiết còn lại (${doneCount}/${targetRows.length})...`, Math.floor((Date.now() - aiLoadingStartMs) / 1000));
+        };
+        const CONCURRENCY = Math.min(3, targetRows.length);
+        let nextIdx = 0;
+        const workers = Array.from({ length: CONCURRENCY }, async () => {
+          while (nextIdx < targetRows.length) {
+            const idx = nextIdx++;
+            await processOneRow(idx);
+          }
+        });
+        await Promise.all(workers);
+        if (newlyGeneratedToSave.length > 0) silentSaveSharedLessons(newlyGeneratedToSave);
 
         applyAiLessonResult({
           topicTitle,
