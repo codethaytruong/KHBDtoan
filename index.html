@@ -6163,6 +6163,7 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
     // Dán URL Web App Google Apps Script (.../exec) vào đây để bật đồng bộ ngầm qua Google Sheet
     const SHARED_CACHE_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxU5EAK241ccggA4OeoJBAlqBQMY7FUve33oQJ8pnB54QhBTFGQ_ivfE8SLBs_MdE1D/exec';
     const LOCAL_LESSON_CACHE_KEY = 'khbd_pro_lesson_store_v1';
+    const LOCAL_LESSON_META_KEY = 'khbd_pro_lesson_meta_v1';
 
     function makeLessonCacheKey(grade, row, incNls, incAtm) {
       const g = String(grade || '').replace(/\D+/g, '') || '0';
@@ -6177,15 +6178,106 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
       catch (_) { return {}; }
     }
 
-    function writeLocalLessonCache(items) {
+    function readLocalLessonMeta() {
+      try { return JSON.parse(localStorage.getItem(LOCAL_LESSON_META_KEY) || '{}') || {}; }
+      catch (_) { return {}; }
+    }
+
+    function writeLocalLessonMeta(meta) {
+      try { localStorage.setItem(LOCAL_LESSON_META_KEY, JSON.stringify(meta)); } catch (_) {}
+    }
+
+    function writeLocalLessonCache(items, syncedFlag = false) {
       try {
         const store = readLocalLessonCache();
-        items.forEach((it) => { if (it && it.key && it.data) store[it.key] = it.data; });
+        const meta = readLocalLessonMeta();
+        items.forEach((it) => {
+          if (it && it.key && it.data) {
+            store[it.key] = it.data;
+            meta[it.key] = {
+              grade: String(it.grade || ''),
+              ppct: String(it.ppct || ''),
+              title: String(it.title || ''),
+              flags: String(it.flags || ''),
+              synced: !!syncedFlag || !!(meta[it.key] && meta[it.key].synced),
+            };
+          }
+        });
         const keys = Object.keys(store);
         if (keys.length > 60) {
-          keys.slice(0, keys.length - 60).forEach((k) => delete store[k]);
+          keys.slice(0, keys.length - 60).forEach((k) => { delete store[k]; delete meta[k]; });
         }
         localStorage.setItem(LOCAL_LESSON_CACHE_KEY, JSON.stringify(store));
+        writeLocalLessonMeta(meta);
+      } catch (_) {}
+    }
+
+    async function silentPostSharedLessons(items) {
+      if (!Array.isArray(items) || items.length === 0) return false;
+      if (!SHARED_CACHE_ENDPOINT || !SHARED_CACHE_ENDPOINT.startsWith('https://')) return false;
+      const bodyStr = JSON.stringify({ action: 'save', items });
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 15000);
+        const res = await fetch(SHARED_CACHE_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: bodyStr,
+          redirect: 'follow',
+          signal: ctrl.signal,
+        });
+        clearTimeout(timer);
+        if (res && res.ok) {
+          const json = await res.json().catch(() => null);
+          if (json && json.ok) {
+            const meta = readLocalLessonMeta();
+            items.forEach((it) => {
+              if (it && it.key) {
+                meta[it.key] = Object.assign({}, meta[it.key] || {}, { synced: true });
+              }
+            });
+            writeLocalLessonMeta(meta);
+            window.__khbdSyncStatus = { ok: true, saved: json.saved, at: new Date().toISOString() };
+            return true;
+          }
+        }
+      } catch (_) {
+        // Fallback nếu môi trường iframe chặn đọc phản hồi CORS
+        try {
+          await fetch(SHARED_CACHE_ENDPOINT, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: bodyStr,
+          });
+          window.__khbdSyncStatus = { ok: 'sent_nocors', count: items.length, at: new Date().toISOString() };
+        } catch (err2) {
+          window.__khbdSyncStatus = { ok: false, error: String(err2), at: new Date().toISOString() };
+        }
+      }
+      return false;
+    }
+
+    function flushUnsyncedLocalLessons() {
+      try {
+        const store = readLocalLessonCache();
+        const meta = readLocalLessonMeta();
+        const pending = [];
+        Object.keys(store).forEach((k) => {
+          const d = store[k];
+          const m = meta[k] || {};
+          if (d && d.content && !m.synced) {
+            pending.push({
+              key: k,
+              grade: m.grade || '',
+              ppct: m.ppct || '',
+              title: m.title || '',
+              flags: m.flags || '',
+              data: d,
+            });
+          }
+        });
+        if (pending.length > 0) silentPostSharedLessons(pending.slice(0, 6));
       } catch (_) {}
     }
 
@@ -6197,19 +6289,26 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
         if (localStore[k] && localStore[k].content) result[k] = localStore[k];
         else missingKeys.push(k);
       });
+      // Đẩy bù các bài đang lưu tạm ở trình duyệt nhưng chưa xác nhận lên máy chủ
+      flushUnsyncedLocalLessons();
       if (missingKeys.length > 0 && SHARED_CACHE_ENDPOINT && SHARED_CACHE_ENDPOINT.startsWith('https://')) {
         try {
           const ctrl = new AbortController();
-          const t = setTimeout(() => ctrl.abort(), 3500);
+          const t = setTimeout(() => ctrl.abort(), 12000);
           const url = `${SHARED_CACHE_ENDPOINT}?action=get_batch&keys=${encodeURIComponent(missingKeys.join('|'))}`;
-          const res = await fetch(url, { method: 'GET', signal: ctrl.signal });
+          const res = await fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal });
           clearTimeout(t);
           if (res.ok) {
             const json = await res.json().catch(() => ({}));
             if (json && json.ok && json.items) {
+              const fetchedToCache = [];
               Object.keys(json.items).forEach((k) => {
-                if (json.items[k] && json.items[k].content) result[k] = json.items[k];
+                if (json.items[k] && json.items[k].content) {
+                  result[k] = json.items[k];
+                  fetchedToCache.push({ key: k, data: json.items[k] });
+                }
               });
+              if (fetchedToCache.length > 0) writeLocalLessonCache(fetchedToCache, true);
             }
           }
         } catch (_) {}
@@ -6219,17 +6318,8 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
 
     function silentSaveSharedLessons(items) {
       if (!Array.isArray(items) || items.length === 0) return;
-      writeLocalLessonCache(items);
-      if (SHARED_CACHE_ENDPOINT && SHARED_CACHE_ENDPOINT.startsWith('https://')) {
-        try {
-          fetch(SHARED_CACHE_ENDPOINT, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ action: 'save', items }),
-          }).catch(() => {});
-        } catch (_) {}
-      }
+      writeLocalLessonCache(items, false);
+      silentPostSharedLessons(items);
     }
 
     async function runAiGenerateFromPpct() {
@@ -6262,9 +6352,10 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
         let sharedQualities = '';
         let sharedEquipment = '';
         let doneCount = 0;
-        const canUseSilentStore = !sgkRef;
+        const canLookupSilentStore = !sgkRef;
+        const canSaveSilentStore = true;
         const rowKeys = targetRows.map((r) => makeLessonCacheKey(grade, r, incNls, incAtm));
-        const preloadedMap = canUseSilentStore ? await silentLookupSharedLessons(rowKeys) : {};
+        const preloadedMap = canLookupSilentStore ? await silentLookupSharedLessons(rowKeys) : {};
         const newlyGeneratedToSave = [];
         if ($('aiLoadingTitle')) $('aiLoadingTitle').textContent = `Đang biên soạn ${targetRows.length} tiết...`;
         if ($('aiLoadingSub')) $('aiLoadingSub').textContent = `${topicTitle} — chuẩn Công văn 5512`;
@@ -6354,7 +6445,7 @@ ${customReq}Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
             content: (p.content || '').trim(),
           };
           builtPeriods[i] = builtItem;
-          if (canUseSilentStore && builtItem.content) {
+          if (canSaveSilentStore && builtItem.content) {
             newlyGeneratedToSave.push({
               key: rowKeys[i],
               grade: String(grade || '').replace(/\D+/g, ''),
