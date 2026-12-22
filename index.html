@@ -2648,7 +2648,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
       state.sharedSkills = objParsed.skills || '- Rèn luyện tư duy lập luận, tính toán chính xác và giải quyết vấn đề toán học.';
       state.sharedQualities = objParsed.qualities || '- Rèn tính cẩn thận, trung thực, trách nhiệm và yêu thích môn Toán.';
       state.sharedEquipment = equipBlock || '- Máy chiếu, phiếu học tập, sách giáo khoa và tài liệu tham khảo.';
-      state.sharedReflection = reflectionBlock || '- Mức độ đạt mục tiêu kiến thức và kỹ năng của học sinh: ...\n- Điều chỉnh cho tiết dạy sau: ...';
+      state.sharedReflection = reflectionBlock || '- Điểm nhấn ý chính: ...\n- Dặn dò, chuẩn bị tiết sau: ...';
 
       const syncPpct = $('optSyncPpct').checked && state.ppctRows.length > 0;
       const autoObj = $('optAutoObjective').checked;
@@ -3494,7 +3494,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
               </thead>
               <tbody>${rowsHtml}</tbody>
             </table>
-            <div style="font-weight:800; color:#0f172a; text-transform:uppercase; margin:12px 0 4px 0;">IV. RÚT KINH NGHIỆM SAU TIẾT DẠY</div>
+            <div style="font-weight:800; color:#0f172a; text-transform:uppercase; margin:12px 0 4px 0;">IV. ĐIỂM NHẤN Ý CHÍNH & DẶN DÒ, CHUẨN BỊ TIẾT SAU</div>
             <div style="margin-left:8px;">${textLinesToHtml(pFirst.reflection || state.sharedReflection)}</div>
             ${sigHtml}
           </div>`;
@@ -3580,7 +3580,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
             <div style="margin-left:8px;">${equipHtml}</div>
             <div style="font-weight:800; color:#0f3b6c; text-transform:uppercase; margin:10px 0 4px 0;">III. TIẾN TRÌNH DẠY HỌC</div>
             ${bodyGvHs}
-            <div style="font-weight:800; color:#0f3b6c; text-transform:uppercase; margin:12px 0 4px 0;">IV. RÚT KINH NGHIỆM SAU TIẾT DẠY</div>
+            <div style="font-weight:800; color:#0f3b6c; text-transform:uppercase; margin:12px 0 4px 0;">IV. ĐIỂM NHẤN Ý CHÍNH & DẶN DÒ, CHUẨN BỊ TIẾT SAU</div>
             <div style="margin-left:8px;">${textLinesToHtml(pFirst.reflection || state.sharedReflection)}</div>
             ${sigHtml}
           </div>`;
@@ -3642,7 +3642,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
             <div style="font-weight:800; color:#047857; text-transform:uppercase; margin:12px 0 4px 0;">III. TIẾN TRÌNH DẠY HỌC</div>
             ${progressPL4}
 
-            <div style="font-weight:800; color:#be123c; text-transform:uppercase; margin:12px 0 4px 0;">IV. RÚT KINH NGHIỆM SAU TIẾT DẠY</div>
+            <div style="font-weight:800; color:#be123c; text-transform:uppercase; margin:12px 0 4px 0;">IV. ĐIỂM NHẤN Ý CHÍNH & DẶN DÒ, CHUẨN BỊ TIẾT SAU</div>
             <div style="margin-left:10px;">${textLinesToHtml(pFirst.reflection || state.sharedReflection)}</div>
             ${sigHtml}
           </div>
@@ -3715,7 +3715,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
             <p style="margin:2px 0 2px 10px;">- Qua quan sát sự tham gia, hợp tác của HS và sản phẩm phiếu học tập, câu trả lời.</p>
             <p style="margin:2px 0 2px 10px;">- Tiêu chí: đúng kiến thức – lập luận chặt chẽ – tính toán chính xác – trình bày mạch lạc.</p>
 
-            <div style="font-weight:800; color:#b91c1c; text-transform:uppercase; margin:10px 0 3px 0;">V. DẶN DÒ & RÚT KINH NGHIỆM</div>
+            <div style="font-weight:800; color:#b91c1c; text-transform:uppercase; margin:10px 0 3px 0;">V. ĐIỂM NHẤN Ý CHÍNH & DẶN DÒ, CHUẨN BỊ TIẾT SAU</div>
             <div style="margin-left:10px;">${textLinesToHtml(pFirst.reflection || state.sharedReflection)}</div>
             ${sigHtml}
           </div>
@@ -3755,7 +3755,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
           <div style="margin-left:6px;">${equipHtml}</div>
           <div style="${headingStyle('#ecfdf5', '#047857', '#065f46')}">III. TIẾN TRÌNH DẠY HỌC</div>
           <div style="margin-left:6px;">${progressBodyHtml}</div>
-          <div style="${headingStyle('#eef2ff', '#4338ca', '#3730a3')}">IV. RÚT KINH NGHIỆM SAU TIẾT DẠY</div>
+          <div style="${headingStyle('#eef2ff', '#4338ca', '#3730a3')}">IV. ĐIỂM NHẤN Ý CHÍNH & DẶN DÒ, CHUẨN BỊ TIẾT SAU</div>
           <div style="margin-left:6px;">${textLinesToHtml(pFirst.reflection || state.sharedReflection)}</div>
           ${sigHtml}
         </div>
@@ -4880,7 +4880,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
         });
 
         // IV. RÚT KINH NGHIỆM
-        children.push(makeHeading('IV. RÚT KINH NGHIỆM SAU TIẾT DẠY', '4338CA', 'EEF2FF'));
+        children.push(makeHeading('IV. ĐIỂM NHẤN Ý CHÍNH & DẶN DÒ, CHUẨN BỊ TIẾT SAU', '4338CA', 'EEF2FF'));
         children.push(...makeLines(pFirst.reflection || state.sharedReflection));
 
         if (incSig) {
@@ -5796,7 +5796,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
       state.sharedSkills = parsed.sharedSkills || state.sharedSkills || '- Rèn luyện tư duy lập luận và giải quyết vấn đề toán học.';
       state.sharedQualities = parsed.sharedQualities || state.sharedQualities || '- Cẩn thận, trung thực, trách nhiệm trong học tập.';
       state.sharedEquipment = parsed.sharedEquipment || state.sharedEquipment || '- SGK, máy chiếu, bảng phụ, phiếu học tập.';
-      state.sharedReflection = parsed.sharedReflection || '- Mức độ đạt mục tiêu của HS: ...\n- Điều chỉnh cho tiết tiếp theo: ...';
+      state.sharedReflection = parsed.sharedReflection || '- Điểm nhấn ý chính: ...\n- Dặn dò, chuẩn bị tiết sau: ...';
 
       const incNls = $('optIncludeNls') ? $('optIncludeNls').checked : state.includeNls;
       const incAtm = $('optIncludeAtm') ? $('optIncludeAtm').checked : state.includeAtm;
@@ -6352,8 +6352,9 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
         let sharedQualities = '';
         let sharedEquipment = '';
         let doneCount = 0;
-        const canLookupSilentStore = !sgkRef;
-        const canSaveSilentStore = true;
+        const customPromptRaw = getCustomPromptText();
+        const canLookupSilentStore = !sgkRef && !customPromptRaw;
+        const canSaveSilentStore = !customPromptRaw;
         const rowKeys = targetRows.map((r) => makeLessonCacheKey(grade, r, incNls, incAtm));
         const preloadedMap = canLookupSilentStore ? await silentLookupSharedLessons(rowKeys) : {};
         const newlyGeneratedToSave = [];
@@ -6579,7 +6580,7 @@ ${customReq}Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
       const incNls = $('optIncludeNls') ? $('optIncludeNls').checked : state.includeNls;
       const incAtm = $('optIncludeAtm') ? $('optIncludeAtm').checked : state.includeAtm;
       const atmRule = (incNls || incAtm) ? `\n${FIXED_ATM_NLS_RULE}\n` : '';
-      return `\n${FIXED_SCHOOL_STRIP_RULE}\n\n${FIXED_PRODUCT_CONTENT_RULE}\n\n${FIXED_DIAGRAM_RULE}\n${atmRule}` + (txt ? `\nYÊU CẦU RIÊNG CỦA GIÁO VIÊN (ƯU TIÊN TUÂN THỦ):\n${txt}\n\n` : '\n');
+      return `\n${FIXED_SCHOOL_STRIP_RULE}\n\n${FIXED_PRODUCT_CONTENT_RULE}\n\n${FIXED_DIAGRAM_RULE}\n${atmRule}` + (txt ? `\nYÊU CẦU RIÊNG CỦA GIÁO VIÊN (ƯU TIÊN CAO NHẤT — BẮT BUỘC TUÂN THỦ 100%, NẾU MÂU THUẪN VỚI MẪU CHUNG THÌ LÀM THEO YÊU CẦU NÀY):\n${txt}\n\n` : '\n');
     }
 
     async function runAiRefinePeriod(periodId) {
