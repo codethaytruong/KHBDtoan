@@ -4972,7 +4972,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
         ? `<script>window.addEventListener('load',function(){var run=function(){setTimeout(function(){window.print();},350);};if(window.MathJax&&MathJax.typesetPromise){MathJax.typesetPromise().then(run).catch(run);}else{run();}});<\/script>`
         : '';
       return `<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><title>${escapeHtml(state.topicTitle || 'KHBD Toán')}</title>
-        <script>window.MathJax=${JSON.stringify({ tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']], macros: { lim: ['\\lim\\limits', 0] } }, svg: { fontCache: 'global' } })};<\/script>
+        <script>window.MathJax=${JSON.stringify({ tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']], macros: { lim: '\\mathop{\\mathrm{lim}}\\limits' } }, svg: { fontCache: 'global' } })};<\/script>
         <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"><\/script>
         <style>
           *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}table.gvhs-table{table-layout:fixed;width:100%;border-collapse:collapse;}table.gvhs-table th,table.gvhs-table td{overflow-wrap:break-word;word-wrap:break-word;word-break:break-word;}table.gvhs-table td p{text-align:left!important;}table.gvhs-table mjx-container{max-width:100%!important;overflow-x:auto!important;overflow-y:hidden!important;font-size:88%!important;vertical-align:middle;}table.gvhs-table mjx-container[display="true"]{display:block!important;margin:3px 0!important;}
