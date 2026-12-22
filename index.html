@@ -417,11 +417,19 @@
       <!-- Custom AI Instructions Card -->
       <div class="bg-white rounded-2xl border border-violet-200 shadow-sm p-4 sm:p-5 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <span class="w-1.5 h-6 rounded-full bg-violet-600"></span>
             <h2 class="text-sm sm:text-base font-bold text-slate-900">3. Yêu cầu riêng của giáo viên</h2>
+            <span id="customPromptBadge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold"></span>
           </div>
-          <button id="btnClearCustomPrompt" type="button" class="text-xs font-semibold text-slate-500 hover:text-rose-600">Xóa yêu cầu</button>
+          <div class="flex items-center gap-2">
+            <button id="btnConfirmCustomPrompt" type="button"
+              class="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shadow-sm transition">
+              <i data-lucide="check" class="w-3.5 h-3.5"></i>
+              Xác nhận
+            </button>
+            <button id="btnClearCustomPrompt" type="button" class="text-xs font-semibold text-slate-500 hover:text-rose-600">Xóa yêu cầu</button>
+          </div>
         </div>
         <textarea id="customAiPrompt" rows="2"
           placeholder="VD: Dạy lớp cơ bản, hạn chế bài khó và không dùng tham số m; ưu tiên ví dụ thực tế; luôn kèm lỗi sai thường gặp của học sinh và 1 câu Đúng/Sai..."
@@ -7067,20 +7075,57 @@ Trả về DUY NHẤT JSON hợp lệ:
       $('btnAiGenerateFromPpct').addEventListener('click', runAiGenerateFromPpct);
       $('btnAiPolishExport').addEventListener('click', runAiPolishSelectedForExport);
 
-      // Custom AI prompt persistence & preset chips
+      // Custom AI prompt persistence, confirm button & preset chips
+      const updateCustomPromptBadge = (mode) => {
+        const badge = $('customPromptBadge');
+        if (!badge) return;
+        if (mode === 'confirmed') {
+          badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+          badge.textContent = '✓ Đã xác nhận';
+        } else if (mode === 'pending') {
+          badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200';
+          badge.textContent = 'Chưa xác nhận';
+        } else {
+          badge.className = 'hidden';
+          badge.textContent = '';
+        }
+      };
       try {
         const savedCustom = localStorage.getItem(AI_CUSTOM_PROMPT_STORAGE);
-        if (savedCustom && $('customAiPrompt')) $('customAiPrompt').value = savedCustom;
+        if (savedCustom && savedCustom.trim() && $('customAiPrompt')) {
+          $('customAiPrompt').value = savedCustom;
+          updateCustomPromptBadge('confirmed');
+        }
       } catch (e) {}
       if ($('customAiPrompt')) {
         $('customAiPrompt').addEventListener('input', (e) => {
-          try { localStorage.setItem(AI_CUSTOM_PROMPT_STORAGE, e.target.value); } catch (err) {}
+          const val = e.target.value;
+          try { localStorage.setItem(AI_CUSTOM_PROMPT_STORAGE, val); } catch (err) {}
+          updateCustomPromptBadge(val.trim() ? 'pending' : 'empty');
+        });
+      }
+      if ($('btnConfirmCustomPrompt')) {
+        $('btnConfirmCustomPrompt').addEventListener('click', () => {
+          const inp = $('customAiPrompt');
+          const val = inp ? inp.value.trim() : '';
+          if (!val) {
+            showToast('Hãy nhập nội dung yêu cầu riêng trước khi bấm Xác nhận.', 'warn');
+            return;
+          }
+          try { localStorage.setItem(AI_CUSTOM_PROMPT_STORAGE, val); } catch (e) {}
+          updateCustomPromptBadge('confirmed');
+          if (inp) {
+            inp.classList.add('ring-2', 'ring-emerald-400');
+            setTimeout(() => inp.classList.remove('ring-2', 'ring-emerald-400'), 900);
+          }
+          showToast('Đã xác nhận yêu cầu riêng! Sẽ áp dụng ở lần soạn tiếp theo.');
         });
       }
       if ($('btnClearCustomPrompt')) {
         $('btnClearCustomPrompt').addEventListener('click', () => {
           $('customAiPrompt').value = '';
           try { localStorage.removeItem(AI_CUSTOM_PROMPT_STORAGE); } catch (e) {}
+          updateCustomPromptBadge('empty');
           showToast('Đã xóa yêu cầu riêng.');
         });
       }
@@ -7090,7 +7135,8 @@ Trả về DUY NHẤT JSON hợp lệ:
           const add = chip.dataset.promptPreset;
           inp.value = inp.value.trim() ? `${inp.value.trim()} ${add}` : add;
           try { localStorage.setItem(AI_CUSTOM_PROMPT_STORAGE, inp.value); } catch (e) {}
-          showToast('Đã thêm yêu cầu riêng!');
+          updateCustomPromptBadge('confirmed');
+          showToast('Đã thêm và xác nhận yêu cầu riêng!');
         });
       });
 
