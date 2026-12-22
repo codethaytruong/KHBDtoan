@@ -3495,7 +3495,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
               <tbody>${rowsHtml}</tbody>
             </table>
             <div style="font-weight:800; color:#0f172a; text-transform:uppercase; margin:12px 0 4px 0;">IV. ĐIỂM NHẤN Ý CHÍNH & DẶN DÒ, CHUẨN BỊ TIẾT SAU</div>
-            <div style="margin-left:8px;">${textLinesToHtml(pFirst.reflection || state.sharedReflection)}</div>
+            <div style="margin-left:8px;">${textLinesToHtml(resolvePeriodReflection(pFirst))}</div>
             ${sigHtml}
           </div>`;
       }
@@ -3581,7 +3581,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
             <div style="font-weight:800; color:#0f3b6c; text-transform:uppercase; margin:10px 0 4px 0;">III. TIẾN TRÌNH DẠY HỌC</div>
             ${bodyGvHs}
             <div style="font-weight:800; color:#0f3b6c; text-transform:uppercase; margin:12px 0 4px 0;">IV. ĐIỂM NHẤN Ý CHÍNH & DẶN DÒ, CHUẨN BỊ TIẾT SAU</div>
-            <div style="margin-left:8px;">${textLinesToHtml(pFirst.reflection || state.sharedReflection)}</div>
+            <div style="margin-left:8px;">${textLinesToHtml(resolvePeriodReflection(pFirst))}</div>
             ${sigHtml}
           </div>`;
       }
@@ -3643,7 +3643,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
             ${progressPL4}
 
             <div style="font-weight:800; color:#be123c; text-transform:uppercase; margin:12px 0 4px 0;">IV. ĐIỂM NHẤN Ý CHÍNH & DẶN DÒ, CHUẨN BỊ TIẾT SAU</div>
-            <div style="margin-left:10px;">${textLinesToHtml(pFirst.reflection || state.sharedReflection)}</div>
+            <div style="margin-left:10px;">${textLinesToHtml(resolvePeriodReflection(pFirst))}</div>
             ${sigHtml}
           </div>
         `;
@@ -3716,7 +3716,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
             <p style="margin:2px 0 2px 10px;">- Tiêu chí: đúng kiến thức – lập luận chặt chẽ – tính toán chính xác – trình bày mạch lạc.</p>
 
             <div style="font-weight:800; color:#b91c1c; text-transform:uppercase; margin:10px 0 3px 0;">V. ĐIỂM NHẤN Ý CHÍNH & DẶN DÒ, CHUẨN BỊ TIẾT SAU</div>
-            <div style="margin-left:10px;">${textLinesToHtml(pFirst.reflection || state.sharedReflection)}</div>
+            <div style="margin-left:10px;">${textLinesToHtml(resolvePeriodReflection(pFirst))}</div>
             ${sigHtml}
           </div>
         `;
@@ -3756,7 +3756,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
           <div style="${headingStyle('#ecfdf5', '#047857', '#065f46')}">III. TIẾN TRÌNH DẠY HỌC</div>
           <div style="margin-left:6px;">${progressBodyHtml}</div>
           <div style="${headingStyle('#eef2ff', '#4338ca', '#3730a3')}">IV. ĐIỂM NHẤN Ý CHÍNH & DẶN DÒ, CHUẨN BỊ TIẾT SAU</div>
-          <div style="margin-left:6px;">${textLinesToHtml(pFirst.reflection || state.sharedReflection)}</div>
+          <div style="margin-left:6px;">${textLinesToHtml(resolvePeriodReflection(pFirst))}</div>
           ${sigHtml}
         </div>
       `;
@@ -4881,7 +4881,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
 
         // IV. RÚT KINH NGHIỆM
         children.push(makeHeading('IV. ĐIỂM NHẤN Ý CHÍNH & DẶN DÒ, CHUẨN BỊ TIẾT SAU', '4338CA', 'EEF2FF'));
-        children.push(...makeLines(pFirst.reflection || state.sharedReflection));
+        children.push(...makeLines(resolvePeriodReflection(pFirst)));
 
         if (incSig) {
           children.push(new Paragraph({ spacing: { before: 220 } }));
@@ -5990,12 +5990,14 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
           });
         }
 
+        const firstRefl = (builtPeriods.find((x) => x && x.reflection && !isPlaceholderReflectionText(x.reflection)) || {}).reflection || '';
         applyAiLessonResult({
           topicTitle,
           sharedKnowledge,
           sharedSkills,
           sharedQualities,
           sharedEquipment,
+          sharedReflection: firstRefl,
           periods: builtPeriods,
         }, 'Tách AI (giữ trọn gốc)');
       } catch (err) {
@@ -6162,6 +6164,75 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
 
     // Dán URL Web App Google Apps Script (.../exec) vào đây để bật đồng bộ ngầm qua Google Sheet
     const SHARED_CACHE_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxU5EAK241ccggA4OeoJBAlqBQMY7FUve33oQJ8pnB54QhBTFGQ_ivfE8SLBs_MdE1D/exec';
+    function getNextPpctRowForPeriod(gradeStr, rowOrPeriod) {
+      const g = String(gradeStr || ($('metaGrade') ? $('metaGrade').value : '') || state.ppctGrade || '').replace(/\D+/g, '') || String(state.ppctGrade || '12');
+      const list = (typeof FIXED_PPCT !== 'undefined' && FIXED_PPCT[g]) ? FIXED_PPCT[g] : [];
+      if (!list.length || !rowOrPeriod) return null;
+      let idx = -1;
+      if (rowOrPeriod.id) idx = list.findIndex((r) => r.id === rowOrPeriod.id);
+      if (idx < 0) {
+        const pNorm = normalizeViText(rowOrPeriod.ppct || '');
+        const tNorm = normalizeViText(rowOrPeriod.title || '');
+        if (pNorm) idx = list.findIndex((r) => normalizeViText(r.ppct || '') === pNorm);
+        if (idx < 0 && tNorm) {
+          idx = list.findIndex((r) => {
+            const rt = normalizeViText(r.title || '');
+            return rt && (rt === tNorm || rt.includes(tNorm) || tNorm.includes(rt));
+          });
+        }
+      }
+      if (idx >= 0 && idx + 1 < list.length) {
+        return list[idx + 1];
+      }
+      return null;
+    }
+
+    function extractKeyPointsFromKnowledge(knowledgeText, fallbackTitle) {
+      const raw = String(knowledgeText || '').replace(/\r/g, '');
+      const lines = raw.split('\n')
+        .map((s) => s.replace(/^\s*[-•+*–—]+\s*/, '').replace(/^\s*\d+\.\s*/, '').trim())
+        .filter((s) => s && s.length > 6 && !/^\.\.\.$/.test(s) && !/^Về kiến thức|^Kiến thức|^Mục tiêu/i.test(s));
+      if (lines.length > 0) {
+        const picked = lines.slice(0, 3).map((s) => {
+          const clean = s.replace(/\s+/g, ' ').replace(/[;.,]+$/, '');
+          return clean.length > 140 ? clean.slice(0, 137) + '…' : clean;
+        });
+        return picked.join('; ') + '.';
+      }
+      const titleClean = String(fallbackTitle || 'bài học').trim();
+      return `Nắm vững khái niệm, công thức và các bước giải dạng toán trọng tâm của ${titleClean}.`;
+    }
+
+    function isPlaceholderReflectionText(txt) {
+      const s = String(txt || '').trim();
+      if (!s) return true;
+      if (/:\s*\.\.\.\s*($|\n)/.test(s)) return true;
+      return false;
+    }
+
+    function buildAutoReflection(period, gradeStr) {
+      const p = period || {};
+      const keyPoints = extractKeyPointsFromKnowledge(p.knowledge || state.sharedKnowledge || '', p.title || '');
+      const nextRow = getNextPpctRowForPeriod(gradeStr || ($('metaGrade') ? $('metaGrade').value : ''), p);
+      let nextLine;
+      if (nextRow) {
+        const nextTitle = String(nextRow.title || '').trim();
+        const nextMeta = [nextRow.week, nextRow.ppct].filter(Boolean).join(' · ');
+        const nextFocus = nextRow.focus ? ` (${String(nextRow.focus).trim().replace(/[.;]+$/, '')})` : '';
+        nextLine = `Hoàn thành bài tập luyện tập/vận dụng của bài; xem trước ${nextTitle}${nextMeta ? ` (${nextMeta})` : ''}${nextFocus}.`;
+      } else {
+        nextLine = `Hoàn thành bài tập luyện tập/vận dụng và xem lại các kiến thức trọng tâm để chuẩn bị cho tiết học tiếp theo.`;
+      }
+      return `- Điểm nhấn ý chính: ${keyPoints}\n- Dặn dò, chuẩn bị tiết sau: ${nextLine}`;
+    }
+
+    function resolvePeriodReflection(period) {
+      const p = period || {};
+      const cur = String(p.reflection || state.sharedReflection || '').trim();
+      if (!isPlaceholderReflectionText(cur)) return cur;
+      return buildAutoReflection(p, $('metaGrade') ? $('metaGrade').value : state.ppctGrade);
+    }
+
     const LOCAL_LESSON_CACHE_KEY = 'khbd_pro_lesson_store_v1';
     const LOCAL_LESSON_META_KEY = 'khbd_pro_lesson_meta_v1';
 
@@ -6382,6 +6453,7 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
               atm: incAtm ? (preloaded.atm || row.atm || '') : '',
               qualities: preloaded.qualities || '',
               equipment: preloaded.equipment || '',
+              reflection: !isPlaceholderReflectionText(preloaded.reflection) ? String(preloaded.reflection).trim() : buildAutoReflection({ ppct: row.ppct, title: row.title, knowledge: preloaded.knowledge || row.focus || '' }, grade),
               content: String(preloaded.content || '').trim(),
             };
             doneCount++;
@@ -6397,12 +6469,13 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
             : '';
 
           const prompt = `Bạn là giáo viên Toán THPT giàu kinh nghiệm (Trường THPT Phan Chu Trinh – Cư Jút).
-Hãy biên soạn **ĐẦY ĐỦ, SÚC TÍCH, DẠY ĐƯỢC NGAY** (khoảng 1–1,5 trang A4, không viết lê thê lặp ý) cho DUY NHẤT 1 tiết học sau (Công văn 5512, Phụ lục IV):
+${customPromptRaw ? `⚠️ CHỈ THỊ ƯU TIÊN CAO NHẤT TỪ GIÁO VIÊN (PHẢI ÁP DỤNG XUYÊN SUỐT TẤT CẢ MỤC & BÀI TẬP):\n${customPromptRaw}\n\n` : ''}Hãy biên soạn **ĐẦY ĐỦ, SÚC TÍCH, DẠY ĐƯỢC NGAY** (khoảng 1–1,5 trang A4, không viết lê thê lặp ý) cho DUY NHẤT 1 tiết học sau (Công văn 5512, Phụ lục IV):
 - Môn: ${grade} | Tuần: ${row.week} | Tiết PPCT: ${row.ppct}
 - Tên bài: ${row.title}
 - Trọng tâm / YCCĐ PPCT: ${row.focus || '(bám sát SGK Toán ' + grade + ' – Kết nối tri thức)'}
 - Gợi ý NLS PPCT: ${incNls ? (row.nls || '(tự gắn mã x.y.NC1z sát bài)') : 'Không tích hợp'}
 - Gợi ý ATM PPCT: ${incAtm ? (row.atm || '(tự gắn mã ATM1–ATM8 nếu phù hợp)') : 'Không tích hợp'}
+- Tiết/Bài tiếp theo theo PPCT (dùng để ghi mục Dặn dò, chuẩn bị tiết sau): ${(() => { const nr = getNextPpctRowForPeriod(grade, row); return nr ? `${nr.title} (${nr.week} · ${nr.ppct})` : 'Ôn tập / tiết tiếp theo trong chương trình'; })()}
 ${sgkBlockUser || (getEmbeddedSgkRef(grade, row.title) ? '\n' + getEmbeddedSgkRef(grade, row.title) + '\n' : '\nNGỮ LIỆU THAM KHẢO: Bám sát bộ SGK Toán ' + grade + ' – Kết nối tri thức với cuộc sống.\n')}
 YÊU CẦU ĐỘ SÂU & NỘI DUNG (TUYỆT ĐỐI CẤM VIẾT SƠ SÀI, NGẮN GỌN):
 - Soạn đủ **4 Hoạt động học** tách riêng, mỗi hoạt động đầy đủ **a. Mục tiêu / b. Nội dung / c. Sản phẩm / d. Tổ chức thực hiện (Bước 1, Bước 2, Bước 3, Bước 4 cụ thể)** — KHÔNG gộp a/b/c vào Bước 1:
@@ -6422,6 +6495,7 @@ ${customReq}Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
   "atm": "",
   "qualities": "Phẩm chất cần đạt",
   "equipment": "Thiết bị dạy học và học liệu",
+  "reflection": "- Điểm nhấn ý chính: (tóm tắt ngắn gọn 2–3 kiến thức/công thức/lưu ý dễ sai trọng tâm của tiết này)\n- Dặn dò, chuẩn bị tiết sau: (BTVN cụ thể + nhắc học sinh chuẩn bị đúng tên bài/tiết tiếp theo theo PPCT ở trên)",
   "content": "Hoạt động 1: ...\na. Mục tiêu\n...\nb. Nội dung\n...\nc. Sản phẩm\n...\nd. Tổ chức thực hiện\nBước 1. ...\nBước 2. ...\nBước 3. ...\nBước 4. ...\n\nHoạt động 2: ..."
 }`;
 
@@ -6443,6 +6517,7 @@ ${customReq}Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
             atm: incAtm ? (p.atm || row.atm || '') : '',
             qualities: p.qualities || '',
             equipment: p.equipment || '',
+            reflection: !isPlaceholderReflectionText(p.reflection) ? String(p.reflection).trim() : buildAutoReflection({ ppct: row.ppct, title: row.title, knowledge: p.knowledge || row.focus || '' }, grade),
             content: (p.content || '').trim(),
           };
           builtPeriods[i] = builtItem;
@@ -6460,6 +6535,7 @@ ${customReq}Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
                 atm: builtItem.atm,
                 qualities: builtItem.qualities,
                 equipment: builtItem.equipment,
+                reflection: builtItem.reflection,
                 content: builtItem.content,
               },
             });
