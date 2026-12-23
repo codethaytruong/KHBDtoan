@@ -3289,7 +3289,31 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
       return `<div style="${gridStyle}">${opts.map((o) => `<div style="margin:${cols === 1 ? '2px 0' : '0'}; text-align:left; line-height:1.4;"><strong style="color:#0f3b6c;">${escapeHtml(o.label)}</strong> <span style="color:#000000;">${escapeHtml(o.text)}</span></div>`).join('')}</div>`;
     }
 
+    function renderMarkdownTableHtml(rowLines) {
+      const parseRow = (ln) => ln.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+      const rows = rowLines.filter((ln) => !/^\|[\s:|-]+\|$/.test(ln.trim())).map(parseRow);
+      if (rows.length < 1) return '';
+      const hdr = rows[0];
+      const body = rows.slice(1);
+      const thHtml = hdr.map((c) => `<th style="border:1px solid #1e3a5f; padding:4px 6px; text-align:center; font-weight:700; color:#fff; background:#0f3b6c;">${escapeHtml(c)}</th>`).join('');
+      const tbHtml = body.map((r, ri) => {
+        const bg = ri % 2 === 1 ? '#f1f5f9' : '#ffffff';
+        return `<tr style="background:${bg};">` + hdr.map((_, ci) => `<td style="border:1px solid #cbd5e1; padding:4px 6px; text-align:center; color:#000000; font-weight:${ci === 0 ? '600' : '400'};">${escapeHtml(r[ci] !== undefined ? r[ci] : '')}</td>`).join('') + '</tr>';
+      }).join('');
+      return `<div style="overflow-x:auto; margin:6px 0 8px 0;"><table style="width:100%; border-collapse:collapse; font-size:0.95em;"><thead><tr>${thHtml}</tr></thead><tbody>${tbHtml}</tbody></table></div>`;
+    }
+
     function formatInlineStyledLineHtml(t) {
+      // Câu X (Chọn B): ... (highlight xanh lá như file mẫu Tiết 16)
+      const qSel = t.match(/^(Câu\s*\d+)\s*\((Chọn\s+[A-D])\)\s*[:.]?\s*([\s\S]*)$/i);
+      if (qSel) {
+        return `<p style="margin:3px 0 2px 0; text-align:justify; color:#000000;"><strong style="color:#0f3b6c; font-style:italic;">${escapeHtml(qSel[1])}</strong> <span style="background:#bbf7d0; color:#14532d; font-weight:700; padding:0 5px; border-radius:3px;">(${escapeHtml(qSel[2])})</span>: ${escapeHtml(qSel[3])}</p>`;
+      }
+      // Câu X (Đáp số: ...): ...
+      const qAns = t.match(/^(Câu\s*\d+)\s*\((Đáp\s*số:[^)]+)\)\s*[:.]?\s*([\s\S]*)$/i);
+      if (qAns) {
+        return `<p style="margin:3px 0 2px 0; text-align:justify; color:#000000;"><strong style="color:#0f3b6c; font-style:italic;">${escapeHtml(qAns[1])}</strong> <span style="background:#dbeafe; color:#0f3b6c; font-weight:700; padding:0 5px; border-radius:3px;">(${escapeHtml(qAns[2])})</span>: ${escapeHtml(qAns[3])}</p>`;
+      }
       // Câu X. / Ví dụ X. / Bài X.
       const qm = t.match(/^(\*\*)?(Câu\s*\d+[.:]?|Ví\s*dụ\s*\d+[.:]?|Bài\s*\d+[.:]?)(\*\*)?\s*([\s\S]*)$/i);
       if (qm) {
@@ -3331,8 +3355,25 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
             htmlOut.push(`<div style="font-weight:800; font-size:1.06em; color:#800000; background:#fdf2f2; border-left:4px solid #800000; border-bottom:1.5px solid #800000; padding:4px 8px; margin:12px 0 5px 0; text-transform:uppercase; page-break-after:avoid;">${escapeHtml(cleanT)}</div>`);
             continue;
           }
-          // PHẦN I/II/III, BẢNG ĐÁP ÁN, HƯỚNG DẪN GIẢI
-          if (/^(?:PHẦN\s+[IVX]+|BẢNG\s+ĐÁP\s+ÁN|HƯỚNG\s+DẪN\s+GIẢI)/i.test(cleanT)) {
+          // Markdown table block: | ... | ... |
+          if (/^\|.+\|\s*$/.test(t)) {
+            const tblLines = [t];
+            while (i + 1 < rawLines.length && /^\|.+\|\s*$/.test(rawLines[i + 1].trim())) {
+              i++;
+              tblLines.push(rawLines[i].trim());
+            }
+            if (tblLines.length >= 2) {
+              htmlOut.push(renderMarkdownTableHtml(tblLines));
+              continue;
+            }
+          }
+          // Sub-headings inside Đáp án & Lời giải chi tiết
+          if (/^[1-9]\.\s*(?:Bảng\s+đáp\s+án|Lời\s+giải\s+chi\s+tiết)/i.test(cleanT)) {
+            htmlOut.push(`<div style="font-weight:700; color:#0f3b6c; margin:8px 0 3px 0; page-break-after:avoid;">${escapeHtml(cleanT)}</div>`);
+            continue;
+          }
+          // PHẦN I/II/III, ĐÁP ÁN VÀ LỜI GIẢI CHI TIẾT, BẢNG ĐÁP ÁN, HƯỚNG DẪN GIẢI
+          if (/^(?:PHẦN\s+[IVX]+|ĐÁP\s+ÁN\s+VÀ\s+LỜI\s+GIẢI|BẢNG\s+ĐÁP\s+ÁN|HƯỚNG\s+DẪN\s+GIẢI)/i.test(cleanT)) {
             htmlOut.push(`<div style="font-weight:800; color:#0f3b6c; background:#eff6ff; border-left:3.5px solid #0f3b6c; padding:3px 8px; margin:10px 0 4px 0; page-break-after:avoid;">${escapeHtml(cleanT)}</div>`);
             continue;
           }
@@ -4643,8 +4684,52 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
               }));
               continue;
             }
-            // PHẦN I/II/III
-            if (/^(?:PHẦN\s+[IVX]+|BẢNG\s+ĐÁP\s+ÁN|HƯỚNG\s+DẪN\s+GIẢI)/i.test(cleanT)) {
+            // Markdown table in Word export
+            if (/^\|.+\|\s*$/.test(t) && typeof Table !== 'undefined') {
+              const tblLines = [t];
+              while (i + 1 < rawLines.length && /^\|.+\|\s*$/.test(rawLines[i + 1].trim())) {
+                i++;
+                tblLines.push(rawLines[i].trim());
+              }
+              const parsedRows = tblLines.filter((ln) => !/^\|[\s:|-]+\|$/.test(ln.trim()))
+                .map((ln) => ln.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim()));
+              if (parsedRows.length >= 2) {
+                const colCount = parsedRows[0].length;
+                const colPct = Math.floor(100 / Math.max(1, colCount));
+                out.push(new Table({
+                  width: { size: 100, type: WidthType.PERCENTAGE },
+                  rows: parsedRows.map((r, ri) => new TableRow({
+                    children: Array.from({ length: colCount }, (_, ci) => new TableCell({
+                      width: { size: colPct, type: WidthType.PERCENTAGE },
+                      shading: ri === 0 ? { type: ShadingType.CLEAR, fill: '0F3B6C' } : (ri % 2 === 0 ? { type: ShadingType.CLEAR, fill: 'F1F5F9' } : undefined),
+                      margins: { top: 40, bottom: 40, left: 60, right: 60 },
+                      children: [new Paragraph({
+                        alignment: AlignmentType.CENTER,
+                        spacing: { before: 0, after: 0 },
+                        children: buildDocxInlineRuns(String(r[ci] !== undefined ? r[ci] : ''), TextRun, {
+                          bold: ri === 0 || ci === 0,
+                          size: Math.max(18, pt - 2),
+                          color: ri === 0 ? 'FFFFFF' : '000000',
+                          font,
+                        }, mode),
+                      })],
+                    })),
+                  })),
+                }));
+                continue;
+              }
+            }
+            // Sub-headings inside Đáp án & Lời giải chi tiết
+            if (/^[1-9]\.\s*(?:Bảng\s+đáp\s+án|Lời\s+giải\s+chi\s+tiết)/i.test(cleanT)) {
+              out.push(new Paragraph({
+                spacing: { before: 100, after: 40 },
+                keepNext: true,
+                children: [new TextRun({ text: cleanT, bold: true, size: pt, color: '0F3B6C', font })],
+              }));
+              continue;
+            }
+            // PHẦN I/II/III, ĐÁP ÁN VÀ LỜI GIẢI CHI TIẾT
+            if (/^(?:PHẦN\s+[IVX]+|ĐÁP\s+ÁN\s+VÀ\s+LỜI\s+GIẢI|BẢNG\s+ĐÁP\s+ÁN|HƯỚNG\s+DẪN\s+GIẢI)/i.test(cleanT)) {
               out.push(new Paragraph({
                 spacing: { before: 120, after: 50 },
                 shading: { type: ShadingType.CLEAR, fill: 'EFF6FF' },
@@ -7024,6 +7109,139 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
       } catch (_) {}
     }
 
+    async function fetchTnBankFromSheet(row) {
+      if (!row || !SHARED_CACHE_ENDPOINT || !SHARED_CACHE_ENDPOINT.startsWith('https://')) return null;
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 10000);
+        const url = `${SHARED_CACHE_ENDPOINT}?action=get_tn_bank&ppct=${encodeURIComponent(row.ppct || '')}&title=${encodeURIComponent(row.title || '')}`;
+        const res = await fetch(url, { method: 'GET', redirect: 'follow', signal: ctrl.signal });
+        clearTimeout(t);
+        if (res && res.ok) {
+          const json = await res.json().catch(() => null);
+          if (json && json.ok && json.found && json.count > 0) return json;
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    function formatTnBankSection(bank) {
+      if (!bank || !bank.count) return '';
+      const tn = Array.isArray(bank.tn) ? bank.tn : [];
+      const ds = Array.isArray(bank.ds) ? bank.ds : [];
+      const tln = Array.isArray(bank.tln) ? bank.tln : [];
+      const out = ['3. Hệ thống Bài tập Ôn luyện'];
+
+      if (tn.length > 0) {
+        out.push(`PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn (${tn.length} câu)`);
+        tn.forEach((q, idx) => {
+          out.push(`Câu ${idx + 1}. ${q.cau_hoi}`);
+          if (q.a) out.push(`A. ${q.a}`);
+          if (q.b) out.push(`B. ${q.b}`);
+          if (q.c) out.push(`C. ${q.c}`);
+          if (q.d) out.push(`D. ${q.d}`);
+        });
+      }
+
+      if (ds.length > 0) {
+        out.push('');
+        out.push(`PHẦN II. Câu trắc nghiệm đúng sai (${ds.length} câu)`);
+        ds.forEach((q, idx) => {
+          out.push(`Câu ${idx + 1}. ${q.cau_hoi}`);
+          if (q.a) out.push(`a) ${q.a}`);
+          if (q.b) out.push(`b) ${q.b}`);
+          if (q.c) out.push(`c) ${q.c}`);
+          if (q.d) out.push(`d) ${q.d}`);
+        });
+      }
+
+      if (tln.length > 0) {
+        out.push('');
+        out.push(`PHẦN III. Câu trắc nghiệm trả lời ngắn (${tln.length} câu)`);
+        tln.forEach((q, idx) => {
+          out.push(`Câu ${idx + 1}. ${q.cau_hoi}`);
+        });
+      }
+
+      // ĐÁP ÁN VÀ LỜI GIẢI CHI TIẾT — giống mẫu Word Tiết 16
+      out.push('');
+      out.push('ĐÁP ÁN VÀ LỜI GIẢI CHI TIẾT');
+      out.push('1. Bảng đáp án nhanh');
+
+      if (tn.length > 0) {
+        const hdr = ['Câu', ...tn.map((_, i) => String(i + 1))];
+        const sep = hdr.map(() => '---');
+        const ans = ['Phần I', ...tn.map((q) => String(q.dap_an || '').trim() || '')];
+        out.push('| ' + hdr.join(' | ') + ' |');
+        out.push('| ' + sep.join(' | ') + ' |');
+        out.push('| ' + ans.join(' | ') + ' |');
+        out.push('');
+      }
+
+      if (ds.length > 0) {
+        out.push('| Câu (Phần II) | Ý a | Ý b | Ý c | Ý d |');
+        out.push('| --- | --- | --- | --- | --- |');
+        ds.forEach((q, idx) => {
+          const parts = String(q.dap_an || '')
+            .replace(/\s+/g, '')
+            .split(/[-,;]/g)
+            .filter(Boolean)
+            .map((p) => (/^đ|^d/i.test(p) ? 'Đúng' : /^s/i.test(p) ? 'Sai' : p));
+          while (parts.length < 4) parts.push('');
+          out.push(`| Câu ${idx + 1} | ${parts[0]} | ${parts[1]} | ${parts[2]} | ${parts[3]} |`);
+        });
+        out.push('');
+      }
+
+      if (tln.length > 0) {
+        const hdr = ['Câu (Phần III)', ...tln.map((_, i) => `Câu ${i + 1}`)];
+        const sep = hdr.map(() => '---');
+        const ans = ['Đáp số', ...tln.map((q) => String(q.dap_an || '').trim() || '')];
+        out.push('| ' + hdr.join(' | ') + ' |');
+        out.push('| ' + sep.join(' | ') + ' |');
+        out.push('| ' + ans.join(' | ') + ' |');
+        out.push('');
+      }
+
+      if (tn.length > 0) {
+        out.push('2. Lời giải chi tiết Phần I');
+        tn.forEach((q, idx) => {
+          const tag = q.dap_an ? ` (Chọn ${String(q.dap_an).trim()})` : '';
+          out.push(`Câu ${idx + 1}${tag}: ${q.hdg || ''}`.trim());
+        });
+        out.push('');
+      }
+
+      if (ds.length > 0) {
+        out.push('3. Lời giải chi tiết Phần II');
+        ds.forEach((q, idx) => {
+          out.push(`Câu ${idx + 1}. ${q.hdg || ''}`.trim());
+        });
+        out.push('');
+      }
+
+      if (tln.length > 0) {
+        out.push('4. Lời giải chi tiết Phần III');
+        tln.forEach((q, idx) => {
+          const tag = q.dap_an ? ` (Đáp số: ${String(q.dap_an).trim()})` : '';
+          out.push(`Câu ${idx + 1}${tag}: ${q.hdg || ''}`.trim());
+        });
+      }
+
+      return out.join('\n');
+    }
+
+    function mergeTnBankIntoContent(rawContent, bank) {
+      const bankBlock = formatTnBankSection(bank);
+      if (!bankBlock) return String(rawContent || '').trim();
+      const raw = String(rawContent || '').trim();
+      if (!raw) return bankBlock;
+      // Cắt bỏ phần 3 cũ (nếu có) để thay bằng bộ câu hỏi mới nhất từ tab ON_TN_BANK
+      const m = raw.match(/(?:^|\n)\s*(?:\*\*)?3\.\s*(?:Hệ\s*thống|Bài\s*tập)/i);
+      const head = m ? raw.slice(0, m.index).trim() : raw;
+      return head ? `${head}\n\n${bankBlock}` : bankBlock;
+    }
+
     async function silentLookupSharedLessons(keys) {
       const result = {};
       const localStore = readLocalLessonCache();
@@ -7107,6 +7325,7 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
         const processOneRow = async (i) => {
           const row = targetRows[i];
           const isTn = row.track === 'TN';
+          const tnBank = isTn ? await fetchTnBankFromSheet(row) : null;
           const preloaded = preloadedMap[rowKeys[i]];
           if (preloaded && preloaded.content) {
             await new Promise((r) => setTimeout(r, 450 + i * 220));
@@ -7126,7 +7345,7 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
               qualities: preloaded.qualities || '',
               equipment: preloaded.equipment || '',
               reflection: !isPlaceholderReflectionText(preloaded.reflection) ? String(preloaded.reflection).trim() : buildAutoReflection({ ppct: row.ppct, title: row.title, knowledge: preloaded.knowledge || row.focus || '' }, grade),
-              content: String(preloaded.content || '').trim(),
+              content: tnBank ? mergeTnBankIntoContent(preloaded.content, tnBank) : String(preloaded.content || '').trim(),
             };
             doneCount++;
             const pctNow = Math.min(96, Math.round((doneCount / targetRows.length) * 90) + 6);
@@ -7171,7 +7390,7 @@ ${isReviewLesson
 - Không chia 4 hoạt động Khởi động/Hình thành kiến thức như bài mới; hãy viết thẳng vào trường "content" đúng 3 phần:
   + **1. Hệ thống lý thuyết liên quan** (đầy đủ công thức, quy tắc từng bước, mẹo giải nhanh, lưu ý lỗi sai thường gặp).
   + **2. Ví dụ minh họa** (3 ví dụ điển hình có *Lời giải:* chi tiết).
-  + **3. Hệ thống Bài tập Ôn luyện**: **PHẦN I** (10 câu TN 4 đáp án), **PHẦN II** (5 câu Đúng/Sai 4 ý a,b,c,d), **PHẦN III** (5 câu Trả lời ngắn) — kèm đáp án và giải thích ngắn từng câu.`
+  + **3. Hệ thống Bài tập Ôn luyện**: ${tnBank ? '(ĐÃ CÓ SẴN KHO CÂU HỎI TỪ SHEET — CHỈ VIẾT MỤC 1 VÀ MỤC 2, KHÔNG CẦN TẠO MỤC 3!)' : '**PHẦN I** (10 câu TN 4 đáp án), **PHẦN II** (5 câu Đúng/Sai 4 ý a,b,c,d), **PHẦN III** (5 câu Trả lời ngắn) — kèm đáp án và giải thích ngắn từng câu.'}`
   : `YÊU CẦU ĐỘ SÂU & NỘI DUNG (TUYỆT ĐỐI CẤM VIẾT SƠ SÀI, NGẮN GỌN):
 - Soạn đủ **4 Hoạt động học** tách riêng, mỗi hoạt động đầy đủ **a. Mục tiêu / b. Nội dung / c. Sản phẩm / d. Tổ chức thực hiện (Bước 1, Bước 2, Bước 3, Bước 4 cụ thể)** — KHÔNG gộp a/b/c vào Bước 1:
   + **Hoạt động 1: Mở đầu / Khởi động (5–7 phút)**: nêu tình huống thực tế/bài toán dẫn nhập có số liệu & câu hỏi cụ thể, kèm đáp án gợi mở trong mục c. Sản phẩm.
@@ -7196,6 +7415,9 @@ ${customReq}Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
 
           const text = await callGeminiApi(prompt, true);
           const p = parseJsonSafe(text);
+          if (tnBank && p) {
+            p.content = mergeTnBankIntoContent(p.content || '', tnBank);
+          }
           if (!sharedKnowledge && p.knowledge) sharedKnowledge = p.knowledge;
           if (!sharedSkills && p.skills) sharedSkills = p.skills;
           if (!sharedQualities && p.qualities) sharedQualities = p.qualities;
