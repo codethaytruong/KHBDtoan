@@ -272,7 +272,7 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Giáo viên soạn</label>
-            <input id="metaTeacher" type="text" placeholder="VD: Vũ Linh Trường"
+            <input id="metaTeacher" type="text" placeholder="Nhập họ tên giáo viên"
               class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500" />
           </div>
           <div>
@@ -5313,7 +5313,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
     function loadSampleData() {
       $('metaSchool').value = 'Trường THPT Phan Chu Trinh – Cư Jút';
       $('metaDept').value = 'Tổ Toán';
-      $('metaTeacher').value = 'Vũ Linh Trường';
+      $('metaTeacher').value = '';
       $('metaGrade').value = 'Toán 12';
       $('metaYear').value = '2026 - 2027';
 
@@ -5927,19 +5927,19 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
         {
           token: '[SGK_H4_12]',
           titleMatch: isG12 && /ung dung hinh hoc/.test(tNorm),
-          lineRe: /y\s*=\s*x\s*\+\s*1|hình\s*4\.12\b|hđ\s*1\b/i,
+          lineRe: /y\s*=\s*x\s*\+\s*1|hình\s*4\.12\b/i,
           fallbackAfterContent: false,
         },
         {
           token: '[SGK_H4_17]',
           titleMatch: isG12 && /ung dung hinh hoc/.test(tNorm),
-          lineRe: /4\s*-\s*x\^2|4\s*-\s*x²|hai\s*parabol|hình\s*4\.17\b|ví\s*dụ\s*3\b/i,
+          lineRe: /4\s*-\s*x\^2|4\s*-\s*x²|hai\s*parabol|hình\s*4\.17\b/i,
           fallbackAfterContent: false,
         },
         {
           token: '[SGK_H4_26]',
           titleMatch: isG12 && /ung dung hinh hoc/.test(tNorm),
-          lineRe: /tròn\s*xoay|sqrt\{x\}|√x|hình\s*4\.26\b|ví\s*dụ\s*7\b/i,
+          lineRe: /tròn\s*xoay|hình\s*4\.26\b/i,
           fallbackAfterContent: false,
         },
         {
@@ -5957,7 +5957,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
         {
           token: '[SGK_T10_H6_D]',
           titleMatch: isG10 && /tam thuc bac hai/.test(tNorm),
-          lineRe: /định\s*lí\s*về\s*dấu|vị\s*trí\s*của\s*đồ\s*thị|hđ\s*4\b/i,
+          lineRe: /định\s*lí\s*về\s*dấu|vị\s*trí\s*của\s*đồ\s*thị/i,
           fallbackAfterContent: true,
         },
         {
@@ -5988,7 +5988,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
         {
           token: '[SGK_T11_H6_3]',
           titleMatch: isG11 && (/ham so logarit/.test(tNorm) || /ham so mu/.test(tNorm)),
-          lineRe: /hình\s*6\.3\b|dạng\s*đồ\s*thị\s*hàm\s*số\s*lôgarit|hđ\s*4\b/i,
+          lineRe: /hình\s*6\.3\b|dạng\s*đồ\s*thị\s*hàm\s*số\s*lôgarit/i,
           fallbackAfterContent: false,
         },
         {
@@ -6085,6 +6085,18 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
         { token: '[SGK_T12_TN_MOBIUS]',  titleMatch: isG12 && /mobius/.test(tNorm), lineRe: /mobius/i, fallbackAfterContent: false },
       ];
 
+      // Xóa các mã hình SGK sai ngữ cảnh đã bị lưu cứng từ phiên bản cũ (ví dụ SGK_H4_17 lọt vào bài Phương trình mũ/lôgarit)
+      if (!/ung dung hinh hoc|dien tich hinh phang|tich phan/.test(tNorm)) {
+        if (!/4\s*-\s*x\^2|4\s*-\s*x²|hai\s*parabol|hình\s*4\.17\b/i.test(s)) {
+          s = s.replace(/\n?\[SGK_H4_17\]\n?/gi, '\n');
+        }
+        if (!/y\s*=\s*x\s*\+\s*1|hình\s*4\.12\b/i.test(s)) {
+          s = s.replace(/\n?\[SGK_H4_12\]\n?/gi, '\n');
+        }
+        if (!/tròn\s*xoay|hình\s*4\.26\b/i.test(s)) {
+          s = s.replace(/\n?\[SGK_H4_26\]\n?/gi, '\n');
+        }
+      }
       const lines = s.split(/\r?\n/);
       rules.forEach((rule) => {
         if (used.has(rule.token)) return;
@@ -6092,7 +6104,12 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
         if (rule.token.startsWith('[SGK_T10_') && !isG10) return;
         if (rule.token.startsWith('[SGK_T11_') && !isG11) return;
         if (rule.token.startsWith('[SGK_T12_') && !isG12) return;
+        if (rule.token.startsWith('[SGK_CD10_') && !isG10) return;
+        if (rule.token.startsWith('[SGK_CD11_') && !isG11) return;
         if (s.toUpperCase().includes(rule.token)) { used.add(rule.token); return; }
+        // Chỉ chèn tự động khi khớp tên bài (titleMatch) HOẶC bài viết nêu đích danh "hình X.Y"
+        const hasExplicitFigRef = /hình\s*(?:\d+\.\d+|t3)\b/i.test(s) && rule.lineRe.test(s);
+        if (!rule.titleMatch && !hasExplicitFigRef) return;
         let insertIdx = lines.findIndex((ln) => rule.lineRe.test(ln));
         if (insertIdx === -1 && rule.titleMatch && rule.fallbackAfterContent) {
           insertIdx = lines.findIndex((ln) => /^b[\).]\s*nội\s*dung/i.test(ln.trim()) || /^hoạt\s*động\s*1\b/i.test(ln.trim()));
@@ -7122,7 +7139,7 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
           const titleNormForRev = normalizeViText(row.title || '');
           const isReviewLesson = isTn || /\b(on tap|cung co|luyen tap|on luyen|he thong hoa|tang cuong|phu dao|day them|on thi|giua ki|cuoi ki|kiem tra)\b/.test(titleNormForRev);
           const tnInstructions = isReviewLesson
-            ? `\nĐẶC BIỆT — MẪU GIÁO ÁN ÔN TẬP CHUẨN HK1 (THẦY VŨ LINH TRƯỜNG, BẮT BUỘC ÁP DỤNG):
+            ? `\nĐẶC BIỆT — MẪU GIÁO ÁN ÔN TẬP CHUẨN HK1 (BẮT BUỘC ÁP DỤNG):
 - Đây là tiết Ôn tập / Củng cố / Luyện tập / Tăng cường / Ôn thi — KHÔNG ép khuôn 4 hoạt động Khởi động/Hình thành kiến thức như bài mới!
 - Trong mục **I. MỤC TIÊU**:
   + Kiến thức: hệ thống hóa công thức, định lí, quy tắc từng bước & dạng bài trọng tâm.
