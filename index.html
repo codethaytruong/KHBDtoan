@@ -3258,18 +3258,123 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
       }).join('');
     }
 
+    function estRenderedOptionLen(optStr) {
+      return String(optStr || '')
+        .replace(/\$\$([\s\S]*?)\$\$/g, '$1')
+        .replace(/\$([^$]+)\$/g, '$1')
+        .replace(/\\(?:frac|sqrt|dfrac|tfrac|left|right|cdot|times|pm|mp|le|ge|leq|geq|ne|neq|infty|mathrm|text|mathbb|overline|underline|vec|hat|lim|int|sum)\b/g, 'x')
+        .replace(/[{}^_\\]/g, '')
+        .trim().length;
+    }
+
+    function splitInlineMcqOptions(line) {
+      const s = String(line || '').trim();
+      const m = s.match(/^\*{0,2}A[.)]\*{0,2}\s+([\s\S]+?)\s+\*{0,2}B[.)]\*{0,2}\s+([\s\S]+?)\s+\*{0,2}C[.)]\*{0,2}\s+([\s\S]+?)\s+\*{0,2}D[.)]\*{0,2}\s+([\s\S]+)$/);
+      if (!m) return null;
+      return [
+        { label: 'A.', text: m[1].trim() },
+        { label: 'B.', text: m[2].trim() },
+        { label: 'C.', text: m[3].trim() },
+        { label: 'D.', text: m[4].trim() },
+      ];
+    }
+
+    function renderMcqGridHtml(opts) {
+      if (!opts || opts.length === 0) return '';
+      const maxLen = Math.max(...opts.map((o) => estRenderedOptionLen(o.text)));
+      const cols = maxLen <= 16 ? 4 : (maxLen <= 38 ? 2 : 1);
+      const gridStyle = cols === 1
+        ? 'display:block; margin:2px 0 5px 16px;'
+        : `display:grid; grid-template-columns:repeat(${cols}, minmax(0, 1fr)); gap:3px 12px; margin:3px 0 6px 16px;`;
+      return `<div style="${gridStyle}">${opts.map((o) => `<div style="margin:${cols === 1 ? '2px 0' : '0'}; text-align:left; line-height:1.4;"><strong style="color:#0f3b6c;">${escapeHtml(o.label)}</strong> <span style="color:#000000;">${escapeHtml(o.text)}</span></div>`).join('')}</div>`;
+    }
+
+    function formatInlineStyledLineHtml(t) {
+      // Câu X. / Ví dụ X. / Bài X.
+      const qm = t.match(/^(\*\*)?(Câu\s*\d+[.:]?|Ví\s*dụ\s*\d+[.:]?|Bài\s*\d+[.:]?)(\*\*)?\s*([\s\S]*)$/i);
+      if (qm) {
+        return `<p style="margin:7px 0 2px 0; text-align:justify; color:#000000;"><strong style="color:#0f3b6c;">${escapeHtml(qm[2])}</strong> ${escapeHtml(qm[4])}</p>`;
+      }
+      // Lời giải / Đáp án / Đáp số / Hướng dẫn
+      const sm = t.match(/^(\*\*)?(Lời\s*giải[.:]?|Đáp\s*án[.:]?|Đáp\s*số[.:]?|Hướng\s*dẫn(?:\s*giải)?[.:]?)(\*\*)?\s*([\s\S]*)$/i);
+      if (sm) {
+        return `<p style="margin:3px 0 3px 8px; text-align:justify; color:#000000;"><strong style="color:#065f46;">${escapeHtml(sm[2])}</strong> ${escapeHtml(sm[4])}</p>`;
+      }
+      // Lưu ý / Mẹo giải nhanh / Chú ý
+      const nm = t.match(/^(\*\*)?(LƯU\s*Ý[^:]*:|Lưu\s*ý[^:]*:|Mẹo\s*giải[^:]*:|Chú\s*ý[^:]*:)(\*\*)?\s*([\s\S]*)$/i);
+      if (nm) {
+        return `<p style="margin:4px 0 3px 0; padding:3px 8px; border-left:3px solid #d97706; background:#fffbeb; text-align:justify; color:#000000;"><strong style="color:#b45309;">${escapeHtml(nm[2])}</strong> ${escapeHtml(nm[4])}</p>`;
+      }
+      // Ý Đúng/Sai a) b) c) d)
+      const tfm = t.match(/^(\*\*)?([a-dA-D]\))(\*\*)?\s+([\s\S]+)$/);
+      if (tfm) {
+        return `<p style="margin:2px 0 2px 16px; text-align:justify; color:#000000;"><strong style="color:#0f3b6c;">${escapeHtml(tfm[2])}</strong> ${escapeHtml(tfm[4])}</p>`;
+      }
+      return `<p style="margin:2px 0; text-align:justify; color:#000000;">${escapeHtml(t)}</p>`;
+    }
+
     function textLinesToHtml(text) {
       if (!text) return '';
-      return renderTextWithSvgBlocks(text, (chunk) =>
-        chunk.split(/\r?\n/).map((line) => {
-          const t = line.trim();
-          if (!t) return '<div style="height:5px"></div>';
-          if (/^Hoạt\s*động\s*\d+/i.test(t) || /^HĐ\s*\d+/i.test(t)) {
-            return `<p style="font-weight:700; margin:10px 0 3px 0; color:#065f46;">${escapeHtml(t)}</p>`;
+      return renderTextWithSvgBlocks(text, (chunk) => {
+        const rawLines = chunk.split(/\r?\n/);
+        const htmlOut = [];
+        for (let i = 0; i < rawLines.length; i++) {
+          const t = rawLines[i].trim();
+          if (!t) {
+            htmlOut.push('<div style="height:4px"></div>');
+            continue;
           }
-          return `<p style="margin:2px 0; text-align:justify;">${escapeHtml(t)}</p>`;
-        }).join('')
-      );
+          // Strip outer markdown ** ** on pure heading lines for reliable matching
+          const cleanT = t.replace(/^\*\*(.+)\*\*$/, '$1').trim();
+          // Main review section headings: 1. Hệ thống lý thuyết..., 2. Ví dụ minh họa..., 3. Hệ thống Bài tập...
+          if (/^[1-9]\.\s*(?:Hệ\s*thống|Ví\s*dụ|Bài\s*tập|Tóm\s*tắt|Củng\s*cố|Kiến\s*thức|Phương\s*pháp|Ôn\s*tập|Dặn\s*dò)/i.test(cleanT)) {
+            htmlOut.push(`<div style="font-weight:800; font-size:1.06em; color:#800000; background:#fdf2f2; border-left:4px solid #800000; border-bottom:1.5px solid #800000; padding:4px 8px; margin:12px 0 5px 0; text-transform:uppercase; page-break-after:avoid;">${escapeHtml(cleanT)}</div>`);
+            continue;
+          }
+          // PHẦN I/II/III, BẢNG ĐÁP ÁN, HƯỚNG DẪN GIẢI
+          if (/^(?:PHẦN\s+[IVX]+|BẢNG\s+ĐÁP\s+ÁN|HƯỚNG\s+DẪN\s+GIẢI)/i.test(cleanT)) {
+            htmlOut.push(`<div style="font-weight:800; color:#0f3b6c; background:#eff6ff; border-left:3.5px solid #0f3b6c; padding:3px 8px; margin:10px 0 4px 0; page-break-after:avoid;">${escapeHtml(cleanT)}</div>`);
+            continue;
+          }
+          if (/^Hoạt\s*động\s*\d+/i.test(cleanT) || /^HĐ\s*\d+/i.test(cleanT)) {
+            htmlOut.push(`<p style="font-weight:700; margin:10px 0 3px 0; color:#065f46;">${escapeHtml(cleanT)}</p>`);
+            continue;
+          }
+          // Single-line packed MCQ: A. ... B. ... C. ... D. ...
+          const inlineOpts = splitInlineMcqOptions(cleanT);
+          if (inlineOpts) {
+            htmlOut.push(renderMcqGridHtml(inlineOpts));
+            continue;
+          }
+          // Multi-line consecutive MCQ options: A. ..., B. ..., C. ..., D. ...
+          const firstOpt = cleanT.match(/^([A-D])[.)]\s+([\s\S]+)$/);
+          if (firstOpt && firstOpt[1] === 'A') {
+            const collected = [{ label: 'A.', text: firstOpt[2].trim() }];
+            let j = i + 1;
+            const expected = ['B', 'C', 'D'];
+            let expIdx = 0;
+            while (j < rawLines.length && expIdx < expected.length) {
+              const tj = rawLines[j].trim().replace(/^\*\*(.+)\*\*$/, '$1').trim();
+              if (!tj) { j++; continue; }
+              const mj = tj.match(/^([A-D])[.)]\s+([\s\S]+)$/);
+              if (mj && mj[1] === expected[expIdx]) {
+                collected.push({ label: `${mj[1]}.`, text: mj[2].trim() });
+                expIdx++;
+                j++;
+              } else {
+                break;
+              }
+            }
+            if (collected.length === 4) {
+              htmlOut.push(renderMcqGridHtml(collected));
+              i = j - 1;
+              continue;
+            }
+          }
+          htmlOut.push(formatInlineStyledLineHtml(t));
+        }
+        return htmlOut.join('');
+      });
     }
 
     function renderDocBlockHtml(docItem, font, fontSize) {
@@ -4481,17 +4586,138 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
             }
             return;
           }
-          part.split(/\r?\n/).forEach((line) => {
-            const t = line.trim();
-            if (!t) return;
-            const isAct = /^Hoạt\s*động\s*\d+/i.test(t) || /^HĐ\s*\d+/i.test(t);
+          const rawLines = part.split(/\r?\n/);
+          const pushDocxMcqGrid = (opts) => {
+            const maxLen = Math.max(...opts.map((o) => estRenderedOptionLen(o.text)));
+            const cols = maxLen <= 16 ? 4 : (maxLen <= 38 ? 2 : 1);
+            if (cols === 1 || typeof Table === 'undefined') {
+              opts.forEach((o) => {
+                out.push(new Paragraph({
+                  indent: { left: 280 },
+                  spacing: { before: 15, after: 15 },
+                  children: [
+                    new TextRun({ text: o.label + ' ', bold: true, size: pt, color: '0F3B6C', font }),
+                    ...buildDocxInlineRuns(o.text, TextRun, { size: pt, color: '000000', font }, mode),
+                  ],
+                }));
+              });
+              return;
+            }
+            const colPct = Math.floor(100 / cols);
+            const tableRows = [];
+            for (let r = 0; r < opts.length; r += cols) {
+              const slice = opts.slice(r, r + cols);
+              tableRows.push(new TableRow({
+                children: slice.map((o) => new TableCell({
+                  width: { size: colPct, type: WidthType.PERCENTAGE },
+                  borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+                  margins: { top: 20, bottom: 20, left: 80, right: 60 },
+                  children: [new Paragraph({
+                    spacing: { before: 0, after: 0 },
+                    children: [
+                      new TextRun({ text: o.label + ' ', bold: true, size: pt, color: '0F3B6C', font }),
+                      ...buildDocxInlineRuns(o.text, TextRun, { size: pt, color: '000000', font }, mode),
+                    ],
+                  })],
+                })),
+              }));
+            }
+            out.push(new Table({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder, insideHorizontal: noBorder, insideVertical: noBorder },
+              rows: tableRows,
+            }));
+          };
+          for (let i = 0; i < rawLines.length; i++) {
+            const t = rawLines[i].trim();
+            if (!t) continue;
+            const cleanT = t.replace(/^\*\*(.+)\*\*$/, '$1').trim();
+            // Main review heading
+            if (/^[1-9]\.\s*(?:Hệ\s*thống|Ví\s*dụ|Bài\s*tập|Tóm\s*tắt|Củng\s*cố|Kiến\s*thức|Phương\s*pháp|Ôn\s*tập|Dặn\s*dò)/i.test(cleanT)) {
+              out.push(new Paragraph({
+                spacing: { before: 160, after: 70 },
+                shading: { type: ShadingType.CLEAR, fill: 'FDF2F2' },
+                border: { left: { style: BorderStyle.SINGLE, size: 24, color: '800000', space: 6 }, bottom: { style: BorderStyle.SINGLE, size: 8, color: '800000', space: 3 } },
+                keepNext: true,
+                children: [new TextRun({ text: cleanT.toUpperCase(), bold: true, size: pt + 1, color: '800000', font })],
+              }));
+              continue;
+            }
+            // PHẦN I/II/III
+            if (/^(?:PHẦN\s+[IVX]+|BẢNG\s+ĐÁP\s+ÁN|HƯỚNG\s+DẪN\s+GIẢI)/i.test(cleanT)) {
+              out.push(new Paragraph({
+                spacing: { before: 120, after: 50 },
+                shading: { type: ShadingType.CLEAR, fill: 'EFF6FF' },
+                border: { left: { style: BorderStyle.SINGLE, size: 18, color: '0F3B6C', space: 6 } },
+                keepNext: true,
+                children: [new TextRun({ text: cleanT, bold: true, size: pt, color: '0F3B6C', font })],
+              }));
+              continue;
+            }
+            // Single-line MCQ
+            const inlineOpts = splitInlineMcqOptions(cleanT);
+            if (inlineOpts) {
+              pushDocxMcqGrid(inlineOpts);
+              continue;
+            }
+            // Multi-line consecutive MCQ
+            const firstOpt = cleanT.match(/^([A-D])[.)]\s+([\s\S]+)$/);
+            if (firstOpt && firstOpt[1] === 'A') {
+              const collected = [{ label: 'A.', text: firstOpt[2].trim() }];
+              let j = i + 1;
+              const expected = ['B', 'C', 'D'];
+              let expIdx = 0;
+              while (j < rawLines.length && expIdx < expected.length) {
+                const tj = rawLines[j].trim().replace(/^\*\*(.+)\*\*$/, '$1').trim();
+                if (!tj) { j++; continue; }
+                const mj = tj.match(/^([A-D])[.)]\s+([\s\S]+)$/);
+                if (mj && mj[1] === expected[expIdx]) {
+                  collected.push({ label: `${mj[1]}.`, text: mj[2].trim() });
+                  expIdx++;
+                  j++;
+                } else {
+                  break;
+                }
+              }
+              if (collected.length === 4) {
+                pushDocxMcqGrid(collected);
+                i = j - 1;
+                continue;
+              }
+            }
+            const qm = cleanT.match(/^(Câu\s*\d+[.:]?|Ví\s*dụ\s*\d+[.:]?|Bài\s*\d+[.:]?)\s*([\s\S]*)$/i);
+            if (qm) {
+              out.push(new Paragraph({
+                spacing: { before: 90, after: 25 },
+                alignment: AlignmentType.JUSTIFIED,
+                children: [
+                  new TextRun({ text: qm[1] + ' ', bold: true, size: pt, color: '0F3B6C', font }),
+                  ...buildDocxInlineRuns(qm[2], TextRun, { size: pt, color: '000000', font }, mode),
+                ],
+              }));
+              continue;
+            }
+            const tfm = cleanT.match(/^([a-dA-D]\))\s+([\s\S]+)$/);
+            if (tfm) {
+              out.push(new Paragraph({
+                indent: { left: 280 },
+                spacing: { before: 15, after: 15 },
+                alignment: AlignmentType.JUSTIFIED,
+                children: [
+                  new TextRun({ text: tfm[1] + ' ', bold: true, size: pt, color: '0F3B6C', font }),
+                  ...buildDocxInlineRuns(tfm[2], TextRun, { size: pt, color: '000000', font }, mode),
+                ],
+              }));
+              continue;
+            }
+            const isAct = /^Hoạt\s*động\s*\d+/i.test(cleanT) || /^HĐ\s*\d+/i.test(cleanT);
             const runOpts = { bold: isAct, size: pt, color: isAct ? '065F46' : colorHex, font };
             out.push(new Paragraph({
               spacing: { before: isAct ? 100 : 20, after: 30 },
               alignment: AlignmentType.JUSTIFIED,
               children: buildDocxInlineRuns(t, TextRun, runOpts, mode),
             }));
-          });
+          }
         });
         return out;
       };
@@ -6907,7 +7133,7 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
   1. **1. Hệ thống lý thuyết liên quan**: bảng/hệ thống công thức, định lí, quy tắc từng bước, mẹo giải nhanh & **LƯU Ý CỰC KỲ QUAN TRỌNG** về lỗi sai học sinh thường gặp.
   2. **2. Ví dụ minh họa**: **3 ví dụ điển hình** (mỗi ví dụ nêu rõ dạng bài + lời giải từng bước chi tiết).
   3. **3. Hệ thống Bài tập Ôn luyện** đúng cấu trúc đề thi mới (mỗi câu đều có **Đáp án & giải thích ngắn gọn**):
-     - **PHẦN I: BÀI TẬP TRẮC NGHIỆM 4 ĐÁP ÁN (10 câu)** (A, B, C, D rõ ràng).
+     - **PHẦN I: BÀI TẬP TRẮC NGHIỆM 4 ĐÁP ÁN (10 câu)** (mỗi câu xuống dòng riêng ghi rõ A. ..., B. ..., C. ..., D. ... để hệ thống tự xếp lưới 4 cột / 2 cột gọn gàng).
      - **PHẦN II: BÀI TẬP ĐÚNG / SAI (5 câu)** (mỗi câu đủ 4 ý a), b), c), d) ghi rõ **(Đúng)** / **(Sai)** + giải thích ngắn).
      - **PHẦN III: BÀI TẬP TRẢ LỜI NGẮN (5 câu)** (ghi rõ **Đáp số:** + hướng dẫn ngắn).
 - Trong mục **reflection (IV. LƯU Ý CẦN NHỚ & DẶN DÒ, CHUẨN BỊ TIẾT SAU)**: ghi ngắn gọn (1) kiến thức trọng tâm, (2) **các lỗi sai học sinh thường gặp**, (3) nhắc ôn tập & chuẩn bị đúng bài/tiết tiếp theo theo PPCT.
