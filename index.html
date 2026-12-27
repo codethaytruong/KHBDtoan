@@ -7247,6 +7247,29 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
       return head ? `${head}\n\n${bankBlock}` : bankBlock;
     }
 
+    function isCrossGradeContaminated(grade, rowTitle, data) {
+      const gNum = String(grade || '').replace(/\D+/g, '');
+      const tNorm = normalizeViText(rowTitle || '');
+      const cNorm = normalizeViText(String((data && data.content) || '') + ' ' + String((data && data.knowledge) || ''));
+      if (!cNorm.trim()) return false;
+      // Lớp 11 Chuyên đề 1 (Phép biến hình) nhưng dính nội dung Lớp 12 (Biến ngẫu nhiên rời rạc / Phân bố nhị thức / Bernoulli / Quy hoạch tuyến tính / Tài chính)
+      if (gNum === '11' && /cd1|chuyen de\s*1|phep bien hinh|tinh tien|doi xung|phep quay|doi hinh|vi tu|dong dang/.test(tNorm)) {
+        if (/bien ngau nhien roi rac|phan bo nhi thuc|bernoulli|quy hoach tuyen tinh|dau tu tai chinh|the tin dung/.test(cNorm)) return true;
+      }
+      // Lớp 11 Chuyên đề 2 (Đồ thị) / Chuyên đề 3 (Vẽ kỹ thuật) dính nội dung Lớp 12
+      if (gNum === '11' && /cd2|chuyen de\s*2|do thi|euler|hamilton|duong di toi uu/.test(tNorm)) {
+        if (/bien ngau nhien roi rac|phan bo nhi thuc|quy hoach tuyen tinh|dau tu tai chinh|the tin dung/.test(cNorm)) return true;
+      }
+      if (gNum === '11' && /cd3|chuyen de\s*3|hinh chieu|ban ve ki thuat/.test(tNorm)) {
+        if (/bien ngau nhien roi rac|phan bo nhi thuc|quy hoach tuyen tinh|dau tu tai chinh|the tin dung/.test(cNorm)) return true;
+      }
+      // Lớp 10 Chuyên đề 1/2/3 dính nội dung Lớp 12
+      if (gNum === '10' && /cd1|cd2|cd3|chuyen de/.test(tNorm)) {
+        if (/bien ngau nhien roi rac|phan bo nhi thuc|quy hoach tuyen tinh|dau tu tai chinh|the tin dung/.test(cNorm)) return true;
+      }
+      return false;
+    }
+
     async function silentLookupSharedLessons(keys) {
       const result = {};
       const localStore = readLocalLessonCache();
@@ -7334,7 +7357,16 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
           const row = targetRows[i];
           const isTn = row.track === 'TN';
           const tnBank = isTn ? await fetchTnBankFromSheet(row) : null;
-          const preloaded = preloadedMap[rowKeys[i]];
+          let preloaded = preloadedMap[rowKeys[i]];
+          if (preloaded && preloaded.content && isCrossGradeContaminated(grade, row.title, preloaded)) {
+            // Tự động hủy bản cache sai khối lớp cũ trong localStorage để soạn lại đúng lớp & ghi đè lại Sheet
+            try {
+              const ls = readLocalLessonCache();
+              delete ls[rowKeys[i]];
+              localStorage.setItem(LOCAL_LESSON_CACHE_KEY, JSON.stringify(ls));
+            } catch (_) {}
+            preloaded = null;
+          }
           if (preloaded && preloaded.content) {
             await new Promise((r) => setTimeout(r, 450 + i * 220));
             if (!sharedKnowledge && preloaded.knowledge) sharedKnowledge = preloaded.knowledge;
