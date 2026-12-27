@@ -7252,20 +7252,19 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
       const tNorm = normalizeViText(rowTitle || '');
       const cNorm = normalizeViText(String((data && data.content) || '') + ' ' + String((data && data.knowledge) || ''));
       if (!cNorm.trim()) return false;
-      // Lớp 11 Chuyên đề 1 (Phép biến hình) nhưng dính nội dung Lớp 12 (Biến ngẫu nhiên rời rạc / Phân bố nhị thức / Bernoulli / Quy hoạch tuyến tính / Tài chính)
+      const g12CdRe = /bien ngau nhien|phan bo nhi thuc|bernoulli|ky vong|quy hoach tuyen tinh|mien chap nhan|ham muc tieu|bat phuong trinh bac nhat hai an|bai toan toi uu|van dung dao ham|lai suat|lai kep|lai don|dau tu tai chinh|the tin dung|nien kim|lam phat|tien te/;
+      // Lớp 11 Chuyên đề 1 (Phép biến hình) nhưng dính nội dung Chuyên đề Lớp 12 (hoặc thậm chí thiếu hẳn từ khóa phép biến hình)
       if (gNum === '11' && /cd1|chuyen de\s*1|phep bien hinh|tinh tien|doi xung|phep quay|doi hinh|vi tu|dong dang/.test(tNorm)) {
-        if (/bien ngau nhien roi rac|phan bo nhi thuc|bernoulli|quy hoach tuyen tinh|dau tu tai chinh|the tin dung/.test(cNorm)) return true;
+        if (g12CdRe.test(cNorm)) return true;
       }
-      // Lớp 11 Chuyên đề 2 (Đồ thị) / Chuyên đề 3 (Vẽ kỹ thuật) dính nội dung Lớp 12
       if (gNum === '11' && /cd2|chuyen de\s*2|do thi|euler|hamilton|duong di toi uu/.test(tNorm)) {
-        if (/bien ngau nhien roi rac|phan bo nhi thuc|quy hoach tuyen tinh|dau tu tai chinh|the tin dung/.test(cNorm)) return true;
+        if (g12CdRe.test(cNorm)) return true;
       }
       if (gNum === '11' && /cd3|chuyen de\s*3|hinh chieu|ban ve ki thuat/.test(tNorm)) {
-        if (/bien ngau nhien roi rac|phan bo nhi thuc|quy hoach tuyen tinh|dau tu tai chinh|the tin dung/.test(cNorm)) return true;
+        if (g12CdRe.test(cNorm)) return true;
       }
-      // Lớp 10 Chuyên đề 1/2/3 dính nội dung Lớp 12
       if (gNum === '10' && /cd1|cd2|cd3|chuyen de/.test(tNorm)) {
-        if (/bien ngau nhien roi rac|phan bo nhi thuc|quy hoach tuyen tinh|dau tu tai chinh|the tin dung/.test(cNorm)) return true;
+        if (g12CdRe.test(cNorm)) return true;
       }
       return false;
     }
@@ -7418,7 +7417,7 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
 
           const prompt = `Bạn là giáo viên Toán THPT giàu kinh nghiệm (Trường THPT Phan Chu Trinh – Cư Jút).
 ${customPromptRaw ? `⚠️ CHỈ THỊ ƯU TIÊN CAO NHẤT TỪ GIÁO VIÊN (PHẢI ÁP DỤNG XUYÊN SUỐT TẤT CẢ MỤC & BÀI TẬP):\n${customPromptRaw}\n\n` : ''}Hãy biên soạn **ĐẦY ĐỦ, SÚC TÍCH, DẠY ĐƯỢC NGAY** (khoảng 1–1,5 trang A4, không viết lê thê lặp ý) cho DUY NHẤT 1 tiết học sau (Công văn 5512, Phụ lục IV):
-- Môn: ${grade} | Tuần: ${row.week} | Tiết PPCT: ${row.ppct}
+- Môn: ${grade} | Tuần: ${row.week} | Tiết PPCT: ${row.ppct} (LƯU Ý: SOẠN ĐÚNG CHƯƠNG TRÌNH ${grade.toUpperCase()}, TUYỆT ĐỐI KHÔNG LẤY NỘI DUNG KHỐI LỚP KHÁC)
 - Tên bài: ${row.title}
 - Trọng tâm / YCCĐ PPCT: ${row.focus || '(bám sát SGK Toán ' + grade + ' – Kết nối tri thức)'}
 - Gợi ý NLS PPCT: ${incNls ? (row.nls || '(tự gắn mã x.y.NC1z sát bài)') : 'Không tích hợp'}
