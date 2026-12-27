@@ -3262,6 +3262,68 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
       }).join('');
     }
 
+    function fixUnclosedDollar(s) {
+      const str = String(s || '').trim();
+      if (!str) return str;
+      // Auto-close common broken option/formula like "$x=-1." or "$(-\infty;1)."
+      const dollars = (str.match(/\$/g) || []).length;
+      if (dollars % 2 === 1) {
+        if (/\$[^$]+[.]$/.test(str)) return str.slice(0, -1) + '$.';
+        return str + '$';
+      }
+      return str;
+    }
+
+    function expandPackedReviewLines(rawLines) {
+      const out = [];
+      for (let i = 0; i < rawLines.length; i++) {
+        const line = String(rawLines[i] || '');
+        const t = line.trim();
+        if (!t) { out.push(''); continue; }
+        // Don't touch markdown tables or headings
+        if (/^\|/.test(t) || /^(?:PHẦN|ĐÁP\s+ÁN|BẢNG\s+ĐÁP\s+ÁN|HƯỚNG\s+DẪN)/i.test(t)) {
+          out.push(line);
+          continue;
+        }
+        // Detect jammed MCQ on a single line: "(Câu 1.|1.) <stem> A. <a>[,] B. <b>[,] C. <c>[,] D. <d>[.] [Đáp án: ...]"
+        const m = t.match(/^(?:(Câu\s*\d+|Bài\s*\d+|\d+)[.:]?\s+)?([\s\S]+?)\s+A[.)]\s+([\s\S]+?)[,;]?\s+B[.)]\s+([\s\S]+?)[,;]?\s+C[.)]\s+([\s\S]+?)[,;]?\s+D[.)]\s+([\s\S]+)$/);
+        if (m && !/^A[.)]\s/.test(t)) {
+          const label = m[1] ? (/^\d+$/.test(m[1]) ? `Câu ${m[1]}.` : m[1].replace(/[.:]?$/, '.')) : '';
+          const stem = m[2].trim();
+          const optA = fixUnclosedDollar(m[3].replace(/[,;]+$/, '').trim());
+          const optB = fixUnclosedDollar(m[4].replace(/[,;]+$/, '').trim());
+          const optC = fixUnclosedDollar(m[5].replace(/[,;]+$/, '').trim());
+          let tailD = m[6].trim();
+          let ansLine = '';
+          const ansSplit = tailD.match(/^([\s\S]+?)[.;,]?\s+((?:Đáp\s*án|Chọn|Đáp\s*số|Giải|Lời\s*giải|HD)\s*[:.][\s\S]+)$/i);
+          if (ansSplit) {
+            tailD = ansSplit[1].trim();
+            ansLine = fixUnclosedDollar(ansSplit[2].trim());
+          }
+          const optD = fixUnclosedDollar(tailD.replace(/[.,;]+$/, '').trim());
+          if (stem && optA && optB && optC && optD) {
+            out.push(label ? `${label} ${stem}` : stem);
+            out.push(`A. ${optA}`);
+            out.push(`B. ${optB}`);
+            out.push(`C. ${optC}`);
+            out.push(`D. ${optD}`);
+            if (ansLine) out.push(ansLine);
+            continue;
+          }
+        }
+        // Also split trailing "Đáp án: ... Giải: ..." jammed onto the end of a non-MCQ question line
+        const solSplit = t.match(/^(Câu\s*\d+[.:]?|\d+[.:])\s+([\s\S]+?)[.]?\s+((?:Đáp\s*án|Đáp\s*số)\s*[:.][\s\S]+)$/i);
+        if (solSplit && !/\bA[.)]\s/.test(t)) {
+          const qLbl = /^\d+[.:]$/.test(solSplit[1]) ? `Câu ${solSplit[1].replace(/[.:]$/, '')}.` : solSplit[1];
+          out.push(`${qLbl} ${fixUnclosedDollar(solSplit[2].trim())}`);
+          out.push(fixUnclosedDollar(solSplit[3].trim()));
+          continue;
+        }
+        out.push(fixUnclosedDollar(t));
+      }
+      return out;
+    }
+
     function estRenderedOptionLen(optStr) {
       return String(optStr || '')
         .replace(/\$\$([\s\S]*?)\$\$/g, '$1')
@@ -3323,10 +3385,16 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
       if (qm) {
         return `<p style="margin:7px 0 2px 0; text-align:justify; color:#000000;"><strong style="color:#0f3b6c;">${escapeHtml(qm[2])}</strong> ${escapeHtml(qm[4])}</p>`;
       }
+      // Đáp án: X. Giải: ... (highlight xanh lá gọn gàng)
+      const ansFull = t.match(/^(\*\*)?Đáp\s*án\s*[:.]\s*([A-D])(\*\*)?[.,;]?\s*((?:Giải|Lời\s*giải|HD)\s*[:.][\s\S]*)?$/i);
+      if (ansFull) {
+        const rest = ansFull[4] ? ` <span style="color:#000000;">${escapeHtml(ansFull[4].trim())}</span>` : '';
+        return `<p style="margin:2px 0 5px 16px; text-align:justify; color:#000000;"><span style="background:#bbf7d0; color:#14532d; font-weight:700; padding:0 6px; border-radius:3px;">Đáp án: ${escapeHtml(ansFull[2].toUpperCase())}</span>${rest}</p>`;
+      }
       // Lời giải / Đáp án / Đáp số / Hướng dẫn
       const sm = t.match(/^(\*\*)?(Lời\s*giải[.:]?|Đáp\s*án[.:]?|Đáp\s*số[.:]?|Hướng\s*dẫn(?:\s*giải)?[.:]?)(\*\*)?\s*([\s\S]*)$/i);
       if (sm) {
-        return `<p style="margin:3px 0 3px 8px; text-align:justify; color:#000000;"><strong style="color:#065f46;">${escapeHtml(sm[2])}</strong> ${escapeHtml(sm[4])}</p>`;
+        return `<p style="margin:3px 0 3px 16px; text-align:justify; color:#000000;"><strong style="color:#065f46;">${escapeHtml(sm[2])}</strong> ${escapeHtml(sm[4])}</p>`;
       }
       // Lưu ý / Mẹo giải nhanh / Chú ý
       const nm = t.match(/^(\*\*)?(LƯU\s*Ý[^:]*:|Lưu\s*ý[^:]*:|Mẹo\s*giải[^:]*:|Chú\s*ý[^:]*:)(\*\*)?\s*([\s\S]*)$/i);
@@ -3344,7 +3412,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
     function textLinesToHtml(text) {
       if (!text) return '';
       return renderTextWithSvgBlocks(text, (chunk) => {
-        const rawLines = chunk.split(/\r?\n/);
+        const rawLines = expandPackedReviewLines(chunk.split(/\r?\n/));
         const htmlOut = [];
         for (let i = 0; i < rawLines.length; i++) {
           const t = rawLines[i].trim();
@@ -4631,7 +4699,7 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
             }
             return;
           }
-          const rawLines = part.split(/\r?\n/);
+          const rawLines = expandPackedReviewLines(part.split(/\r?\n/));
           const pushDocxMcqGrid = (opts) => {
             const maxLen = Math.max(...opts.map((o) => estRenderedOptionLen(o.text)));
             const cols = maxLen <= 16 ? 4 : (maxLen <= 38 ? 2 : 1);
@@ -7408,7 +7476,7 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
   1. **1. Hệ thống lý thuyết liên quan**: bảng/hệ thống công thức, định lí, quy tắc từng bước, mẹo giải nhanh & **LƯU Ý CỰC KỲ QUAN TRỌNG** về lỗi sai học sinh thường gặp.
   2. **2. Ví dụ minh họa**: **3 ví dụ điển hình** (mỗi ví dụ nêu rõ dạng bài + lời giải từng bước chi tiết).
   3. **3. Hệ thống Bài tập Ôn luyện** đúng cấu trúc đề thi mới (mỗi câu đều có **Đáp án & giải thích ngắn gọn**):
-     - **PHẦN I: BÀI TẬP TRẮC NGHIỆM 4 ĐÁP ÁN (10 câu)** (mỗi câu xuống dòng riêng ghi rõ A. ..., B. ..., C. ..., D. ... để hệ thống tự xếp lưới 4 cột / 2 cột gọn gàng).
+     - **PHẦN I: BÀI TẬP TRẮC NGHIỆM 4 ĐÁP ÁN (10 câu)** (BẮT BUỘC ghi Câu 1., Câu 2., ... mỗi câu tách riêng dòng câu hỏi, 4 dòng đáp án A. / B. / C. / D. riêng biệt, dòng Đáp án: riêng biệt; TUYỆT ĐỐI không gộp câu hỏi + A/B/C/D + Đáp án trên 1 dòng; mọi công thức $...$ phải đóng đủ cặp dấu $).
      - **PHẦN II: BÀI TẬP ĐÚNG / SAI (5 câu)** (mỗi câu đủ 4 ý a), b), c), d) ghi rõ **(Đúng)** / **(Sai)** + giải thích ngắn).
      - **PHẦN III: BÀI TẬP TRẢ LỜI NGẮN (5 câu)** (ghi rõ **Đáp số:** + hướng dẫn ngắn).
 - Trong mục **reflection (IV. LƯU Ý CẦN NHỚ & DẶN DÒ, CHUẨN BỊ TIẾT SAU)**: ghi ngắn gọn (1) kiến thức trọng tâm, (2) **các lỗi sai học sinh thường gặp**, (3) nhắc ôn tập & chuẩn bị đúng bài/tiết tiếp theo theo PPCT.
