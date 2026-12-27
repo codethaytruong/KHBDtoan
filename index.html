@@ -1236,7 +1236,11 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
           if (data.meta.school) $('metaSchool').value = data.meta.school;
           if (data.meta.dept) $('metaDept').value = data.meta.dept;
           if (data.meta.teacher) $('metaTeacher').value = data.meta.teacher;
-          if (data.meta.grade) $('metaGrade').value = data.meta.grade;
+          if (data.meta.grade) {
+            $('metaGrade').value = data.meta.grade;
+            const mg = String(data.meta.grade).replace(/\D+/g, '');
+            if (mg === '10' || mg === '11' || mg === '12') state.ppctGrade = mg;
+          }
           if (data.meta.year) $('metaYear').value = data.meta.year;
         }
         if (data.colorPresetId) state.colorPresetId = data.colorPresetId;
@@ -5282,7 +5286,8 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
       const autoPrintScript = autoPrint
         ? `<script>window.addEventListener('load',function(){var run=function(){setTimeout(function(){window.print();},350);};if(window.MathJax&&MathJax.typesetPromise){MathJax.typesetPromise().then(run).catch(run);}else{run();}});<\/script>`
         : '';
-      return `<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><title>${escapeHtml(state.topicTitle || 'KHBD Toán')}</title>
+      const docBaseTitle = buildExportFilename(docs, 'pdf').replace(/\.pdf$/i, '');
+      return `<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><title>${escapeHtml(docBaseTitle)}</title>
         <script>window.MathJax=${JSON.stringify({ tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']], macros: { lim: '\\mathop{\\mathrm{lim}}\\limits' } }, svg: { fontCache: 'global' } })};<\/script>
         <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"><\/script>
         <style>
@@ -6872,7 +6877,7 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
         if (/phep vi tu/.test(t)) return SGK_CHUYEN_DE_TOAN_11.cd1_bai6 + '\n[HÌNH SGK CÓ SẴN]: Đặt [SGK_CD11_H1_41] (Hình 1.41 tranh Đông Hồ) đứng riêng 1 dòng dưới Mở đầu.';
         if (/phep dong dang/.test(t)) return SGK_CHUYEN_DE_TOAN_11.cd1_bai7 + '\n[HÌNH SGK CÓ SẴN]: Đặt [SGK_CD11_H1_51] (Hình 1.51) đứng riêng 1 dòng dưới Ví dụ 2.';
         if (/cuoi chuyen de\s*1/.test(t)) return SGK_CHUYEN_DE_TOAN_11.cd1_ontap;
-        if (/li thuyet do thi|khai niem co ban.*do thi|do thi/.test(t) && !/euler|hamilton|ham so/.test(t)) return SGK_CHUYEN_DE_TOAN_11.cd2_bai8 + '\n[HÌNH SGK CÓ SẴN]: Đặt [SGK_CD11_H2_4] (Hình 2.4 K2, K3, K4) đứng riêng 1 dòng dưới Ví dụ 3.';
+        if (/li thuyet do thi|khai niem co ban.*do thi|do thi|bai\s*8\b/.test(t) && !/euler|hamilton|ham so/.test(t)) return SGK_CHUYEN_DE_TOAN_11.cd2_bai8 + '\n[HÌNH SGK CÓ SẴN]: Đặt [SGK_CD11_H2_4] (Hình 2.4 K2, K3, K4) đứng riêng 1 dòng dưới Ví dụ 3.';
         if (/euler|hamilton/.test(t)) return SGK_CHUYEN_DE_TOAN_11.cd2_bai9 + '\n[HÌNH SGK CÓ SẴN]: Đặt [SGK_CD11_H2_15] (Hình 2.15 Bảy cây cầu Königsberg) đứng riêng 1 dòng dưới Mở đầu.';
         if (/duong di toi uu|nguoi dua thu|ngan nhat|bai\s*10/.test(t)) return SGK_CHUYEN_DE_TOAN_11.cd2_bai10 + '\n[HÌNH SGK CÓ SẴN]: Đặt [SGK_CD11_H2_28] (Hình 2.28), [SGK_CD11_H2_29] (Hình 2.29 nhãn vĩnh viễn), [SGK_CD11_H2_30] (Hình 2.30) và [SGK_CD11_H2_31] (Hình 2.31) đứng riêng 1 dòng dưới ví dụ tương ứng.';
         if (/cuoi chuyen de\s*2/.test(t)) return SGK_CHUYEN_DE_TOAN_11.cd2_ontap;
@@ -7290,7 +7295,10 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
       }
       const incNls = $('optIncludeNls') ? $('optIncludeNls').checked : state.includeNls;
       const incAtm = $('optIncludeAtm') ? $('optIncludeAtm').checked : state.includeAtm;
-      const grade = $('metaGrade').value.trim() || `Toán ${state.ppctGrade}`;
+      // Luôn ưu tiên khối lớp của bảng PPCT đang chọn (tránh lấy nhầm "Toán 12" cũ khi đang soạn tiết Toán 10/11)
+      const ppctG = String(state.ppctGrade || '').replace(/\D+/g, '');
+      const grade = ppctG ? `Toán ${ppctG}` : ($('metaGrade').value.trim() || 'Toán 12');
+      if ($('metaGrade') && ppctG) $('metaGrade').value = grade;
       const targetRows = state.ppctRows.slice(0, 6);
 
       // Nếu người dùng có nạp/dán trích đoạn SGK ở ô Giáo án gốc thì dùng trực tiếp làm ngữ liệu tham khảo!
