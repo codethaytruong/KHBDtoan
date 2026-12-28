@@ -3385,16 +3385,22 @@ const FIXED_PPCT = {"10": [{"grade": "10", "semester": "HK1", "chapter": "Chươ
       if (qm) {
         return `<p style="margin:7px 0 2px 0; text-align:justify; color:#000000;"><strong style="color:#0f3b6c;">${escapeHtml(qm[2])}</strong> ${escapeHtml(qm[4])}</p>`;
       }
-      // Đáp án: X. Giải: ... (highlight xanh lá gọn gàng)
-      const ansFull = t.match(/^(\*\*)?Đáp\s*án\s*[:.]\s*([A-D])(\*\*)?[.,;]?\s*((?:Giải|Lời\s*giải|HD)\s*[:.][\s\S]*)?$/i);
+      // Đáp án: X. Giải thích: ... (căn trái tránh bị kéo giãn chữ khi có công thức LaTeX)
+      const ansFull = t.match(/^(\*\*)?Đáp\s*án\s*[:.]\s*([A-D])(\*\*)?[.,;]?\s*((?:Giải\s*thích|Giải|Lời\s*giải|HD)\s*[:.][\s\S]*)?$/i);
       if (ansFull) {
         const rest = ansFull[4] ? ` <span style="color:#000000;">${escapeHtml(ansFull[4].trim())}</span>` : '';
-        return `<p style="margin:2px 0 5px 16px; text-align:justify; color:#000000;"><span style="background:#bbf7d0; color:#14532d; font-weight:700; padding:0 6px; border-radius:3px;">Đáp án: ${escapeHtml(ansFull[2].toUpperCase())}</span>${rest}</p>`;
+        return `<p style="margin:2px 0 5px 16px; text-align:left; color:#000000;"><span style="background:#bbf7d0; color:#14532d; font-weight:700; padding:0 6px; border-radius:3px;">Đáp án: ${escapeHtml(ansFull[2].toUpperCase())}</span>${rest}</p>`;
+      }
+      // Đáp số: ... Giải thích: ... (căn trái gọn gàng cho Phần III)
+      const dsFull = t.match(/^(\*\*)?Đáp\s*số\s*[:.]\s*([^.]+?)(\*\*)?[.,;]?\s*((?:Giải\s*thích|Giải|Lời\s*giải|HD)\s*[:.][\s\S]*)?$/i);
+      if (dsFull) {
+        const rest = dsFull[4] ? ` <span style="color:#000000;">${escapeHtml(dsFull[4].trim())}</span>` : '';
+        return `<p style="margin:2px 0 5px 16px; text-align:left; color:#000000;"><span style="background:#dbeafe; color:#0f3b6c; font-weight:700; padding:0 6px; border-radius:3px;">Đáp số: ${escapeHtml(dsFull[2].trim())}</span>${rest}</p>`;
       }
       // Lời giải / Đáp án / Đáp số / Hướng dẫn
       const sm = t.match(/^(\*\*)?(Lời\s*giải[.:]?|Đáp\s*án[.:]?|Đáp\s*số[.:]?|Hướng\s*dẫn(?:\s*giải)?[.:]?)(\*\*)?\s*([\s\S]*)$/i);
       if (sm) {
-        return `<p style="margin:3px 0 3px 16px; text-align:justify; color:#000000;"><strong style="color:#065f46;">${escapeHtml(sm[2])}</strong> ${escapeHtml(sm[4])}</p>`;
+        return `<p style="margin:3px 0 3px 16px; text-align:left; color:#000000;"><strong style="color:#065f46;">${escapeHtml(sm[2])}</strong> ${escapeHtml(sm[4])}</p>`;
       }
       // Lưu ý / Mẹo giải nhanh / Chú ý
       const nm = t.match(/^(\*\*)?(LƯU\s*Ý[^:]*:|Lưu\s*ý[^:]*:|Mẹo\s*giải[^:]*:|Chú\s*ý[^:]*:)(\*\*)?\s*([\s\S]*)$/i);
@@ -7475,10 +7481,10 @@ Trả về DUY NHẤT JSON hợp lệ cho 1 tiết này:
 - Trong mục **III. TIẾN TRÌNH DẠY HỌC** (ghi vào trường "content"), trình bày đúng 3 mục chuẩn mực:
   1. **1. Hệ thống lý thuyết liên quan**: bảng/hệ thống công thức, định lí, quy tắc từng bước, mẹo giải nhanh & **LƯU Ý CỰC KỲ QUAN TRỌNG** về lỗi sai học sinh thường gặp.
   2. **2. Ví dụ minh họa**: **3 ví dụ điển hình** (mỗi ví dụ nêu rõ dạng bài + lời giải từng bước chi tiết).
-  3. **3. Hệ thống Bài tập Ôn luyện** đúng cấu trúc đề thi mới (mỗi câu đều có **Đáp án & giải thích ngắn gọn**):
+  3. **3. Hệ thống Bài tập Ôn luyện** đúng cấu trúc đề thi mới (**BẮT BUỘC VIẾT ĐỦ TỪNG CÂU — TUYỆT ĐỐI CẤM viết tắt kiểu Câu 2-10, Các câu hỏi tương tự...**; mỗi câu đều có **Đáp án & giải thích ngắn gọn**):
      - **PHẦN I: BÀI TẬP TRẮC NGHIỆM 4 ĐÁP ÁN (10 câu)** (BẮT BUỘC ghi Câu 1., Câu 2., ... mỗi câu tách riêng dòng câu hỏi, 4 dòng đáp án A. / B. / C. / D. riêng biệt, dòng Đáp án: riêng biệt; TUYỆT ĐỐI không gộp câu hỏi + A/B/C/D + Đáp án trên 1 dòng; mọi công thức $...$ phải đóng đủ cặp dấu $).
-     - **PHẦN II: BÀI TẬP ĐÚNG / SAI (5 câu)** (mỗi câu đủ 4 ý a), b), c), d) ghi rõ **(Đúng)** / **(Sai)** + giải thích ngắn).
-     - **PHẦN III: BÀI TẬP TRẢ LỜI NGẮN (5 câu)** (ghi rõ **Đáp số:** + hướng dẫn ngắn).
+     - **PHẦN II: BÀI TẬP ĐÚNG / SAI (5 câu — viết đủ Câu 1 đến Câu 5)** (mỗi câu đủ 4 ý a), b), c), d) ghi rõ (Đúng) / (Sai) + giải thích ngắn).
+     - **PHẦN III: BÀI TẬP TRẢ LỜI NGẮN (5 câu — viết đủ Câu 1 đến Câu 5)** (ghi rõ Đáp số: + Giải thích: ngắn gọn).
 - Trong mục **reflection (IV. LƯU Ý CẦN NHỚ & DẶN DÒ, CHUẨN BỊ TIẾT SAU)**: ghi ngắn gọn (1) kiến thức trọng tâm, (2) **các lỗi sai học sinh thường gặp**, (3) nhắc ôn tập & chuẩn bị đúng bài/tiết tiếp theo theo PPCT.
 - Ưu tiên bài tập nền tảng, tính toán rõ ràng, không lạm dụng bài toán chứa tham số m phức tạp (trừ khi PPCT yêu cầu rõ).`
             : '';
